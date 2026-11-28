@@ -10,6 +10,7 @@ import {
 import { FluidSolver } from '../shared/fluidSolver.js';
 import { Simulation } from '../shared/simulation.js';
 import { BotController } from '../shared/ai.js';
+import { generateArcadeLadder, SURVIVAL_PERKS, FLUID_TRIALS } from '../shared/campaign.js';
 
 test('FluidSolver remains finite and advects velocity/dye cleanly', () => {
   const fluid = new FluidSolver(48, 27, { iterations: 5, trackDye: true });
@@ -139,4 +140,36 @@ test('Full KO round progression reaches matchOver and BotController runs safely'
   }
   assert.equal(sim.phase, 'matchOver');
   assert.ok(sim.winnerSlot === 0 || sim.winnerSlot === 1);
+});
+
+test('Singleplayer Arcade ladder, Survival Perks, Trials, and fighterMods work cleanly', () => {
+  const ladder = generateArcadeLadder('kairo');
+  assert.equal(ladder.length, 5);
+  assert.equal(ladder[4].opponentId, 'aetheron');
+  assert.equal(ladder[4].stageId, 'core');
+
+  const mods = { dmgMult: 1, takenMult: 1, meterMult: 1, lifestealPct: 0, maxHpMult: 1, maxHpBonus: 0, cdMult: 1, speedMult: 1 };
+  const dummy = { hp: 500, maxHp: 1000, meter: 20 };
+  for (const perk of SURVIVAL_PERKS) {
+    perk.apply(mods, dummy);
+  }
+  assert.ok(mods.dmgMult > 1);
+  assert.ok(mods.lifestealPct > 0);
+  assert.ok(mods.maxHpBonus > 0);
+
+  const sim = new Simulation({
+    stageId: 'core',
+    fighterIds: ['kairo', 'aetheron'],
+    fighterMods: [mods, ladder[4].oppMods]
+  });
+  assert.ok(sim.fighters[0].maxHp > 1000);
+  assert.ok(sim.fighters[1].maxHp > 1080);
+
+  for (let i = 0; i < COUNTDOWN_TICKS + 2; i++) sim.step([0, 0]);
+  const bossBot = new BotController(1, 'boss');
+  for (let i = 0; i < 60; i++) {
+    sim.step([INPUT_BITS.RIGHT | INPUT_BITS.LIGHT, bossBot.computeMask(sim)]);
+  }
+  assert.equal(FLUID_TRIALS.length, 4);
+  assert.ok(Number.isFinite(sim.fighters[0].hp) && Number.isFinite(sim.fighters[1].hp));
 });

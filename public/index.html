@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FLUIDFIGHTING — 2D Navier-Stokes Multiplayer Fighter</title>
+  <title>FLUIDFIGHTING — 2D Navier-Stokes Fluid Fighter</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -59,6 +59,9 @@
           </div>
         </div>
 
+        <!-- Singleplayer Run / Trial Objective Pill -->
+        <div id="sp-objective-pill" class="sp-objective-pill hidden"></div>
+
         <!-- Combo Counters -->
         <div id="combo-p1" class="combo-callout combo-left hidden">
           <div class="combo-num"><span id="combo-p1-count">2</span> HIT</div>
@@ -108,7 +111,7 @@
           <span><b>Ultimate</b> O / R</span>
         </div>
 
-        <!-- Touch Controls Overlay (for mobile / tablets / toggle) -->
+        <!-- Touch Controls Overlay -->
         <div id="touch-controls" class="touch-controls hidden">
           <div class="touch-dpad">
             <button class="touch-btn" data-bit="1" type="button">◀</button>
@@ -130,18 +133,56 @@
         </div>
       </div>
 
+      <!-- Arcade VS Splash Screen Overlay -->
+      <div id="vs-splash-overlay" class="overlay-modal hidden">
+        <div class="modal-card vs-splash-card">
+          <div id="vs-act-kicker" class="modal-kicker">ACT I · THE FIRST CURRENT</div>
+          <div id="vs-stage-line" class="vs-stage-line">SUNKEN SANCTUM · DIFFICULTY: EASY</div>
+          <div class="vs-fighters-banner">
+            <div class="vs-fighter-box" id="vs-left-box">
+              <div id="vs-left-emblem" class="vs-emblem"></div>
+              <div id="vs-left-name" class="vs-fname">KAIRO</div>
+              <div id="vs-left-title" class="vs-ftitle">Tidebreaker</div>
+            </div>
+            <div class="vs-lightning">VS</div>
+            <div class="vs-fighter-box" id="vs-right-box">
+              <div id="vs-right-emblem" class="vs-emblem"></div>
+              <div id="vs-right-name" class="vs-fname">PYRA</div>
+              <div id="vs-right-title" class="vs-ftitle">Emberflux</div>
+            </div>
+          </div>
+          <blockquote id="vs-quote" class="vs-quote">"Feel the pressure rise until everything ignites!"</blockquote>
+          <div class="modal-actions">
+            <button id="btn-vs-fight" class="btn btn-primary btn-lg" type="button">ENTER ARENA (SPACE / ENTER)</button>
+            <button id="btn-vs-abort" class="btn btn-ghost" type="button">BACK TO MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Survival Between-Wave Perk Selection Overlay -->
+      <div id="perk-overlay" class="overlay-modal hidden">
+        <div class="modal-card perk-modal-card">
+          <div class="modal-kicker">ENDLESS TIDE · WAVE CLEARED!</div>
+          <h2 id="perk-wave-title">CHOOSE A HYDRO BLESSING FOR WAVE 2</h2>
+          <p id="perk-hp-summary" class="muted-sub"></p>
+          <div id="perk-cards-row" class="perk-grid"></div>
+        </div>
+      </div>
+
       <!-- Post-Match Results Overlay -->
       <div id="postmatch-overlay" class="overlay-modal hidden">
         <div class="modal-card postmatch-card">
-          <div class="modal-kicker">MATCH COMPLETE</div>
+          <div id="postmatch-kicker" class="modal-kicker">MATCH COMPLETE</div>
           <h2 id="postmatch-winner" class="winner-title">KAIRO WINS!</h2>
           <p id="postmatch-reason" class="muted-sub"></p>
+          <div id="postmatch-rank-badge" class="rank-badge hidden">RANK S</div>
 
           <div id="postmatch-stats" class="stats-grid"></div>
 
           <div id="rematch-status-note" class="rematch-note hidden"></div>
 
           <div class="modal-actions">
+            <button id="btn-next-act" class="btn btn-accent btn-lg hidden" type="button">NEXT ACT ➔</button>
             <button id="btn-rematch" class="btn btn-primary" type="button">REMATCH</button>
             <button id="btn-post-lobby" class="btn btn-secondary" type="button">RETURN TO LOBBY</button>
             <button id="btn-post-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
@@ -150,7 +191,7 @@
       </div>
     </div>
 
-    <!-- Global Top Navigation Bar (shown on Menu & Lobby) -->
+    <!-- Global Top Navigation Bar -->
     <header id="top-bar">
       <div class="brand">
         <div class="brand-drop"></div>
@@ -173,6 +214,7 @@
 
         <button id="btn-quality" class="btn-icon" type="button" title="Fluid Sim Resolution">Fluid: HIGH</button>
         <button id="btn-mute" class="btn-icon" type="button" title="Toggle Sound">Sound: ON</button>
+        <a id="btn-download-offline" class="btn-icon" href="/download/offline" download="fluidfighting-offline.html" title="Download Standalone Offline HTML Edition" style="text-decoration:none;">⬇ Offline</a>
         <button id="btn-help" class="btn-icon" type="button" title="Controls & Fluid Mechanics">?</button>
       </div>
     </header>
@@ -183,17 +225,101 @@
         <!-- Fighter Roster Strip -->
         <section class="panel roster-panel">
           <div class="panel-header">
-            <h2>SELECT YOUR FLUID FIGHTER</h2>
-            <span class="hint-text">Move cursor over arena to stir fluid currents</span>
+            <h2>CHOOSE YOUR FLUID WARRIOR</h2>
+            <div class="sp-records-strip">
+              <span id="rec-arcade" class="rec-pill">Arcade Best: —</span>
+              <span id="rec-survival" class="rec-pill">Survival Wave: 0</span>
+              <span id="rec-trials" class="rec-pill">Trials: 0/4</span>
+            </div>
           </div>
           <div id="menu-fighter-grid" class="fighter-grid"></div>
           <div id="menu-fighter-detail" class="fighter-detail-bar"></div>
         </section>
 
-        <!-- Mode Selection Grid -->
-        <div class="modes-layout">
-          <!-- Online Multiplayer Card (Primary) -->
-          <section class="panel online-panel">
+        <!-- Primary Navigation Mode Tabs -->
+        <div class="mode-tabs-bar">
+          <button class="mode-tab active" data-tab="sp" type="button">⚔️ SINGLEPLAYER CAMPAIGN &amp; MODES</button>
+          <button class="mode-tab" data-tab="online" type="button">🌐 ONLINE MULTIPLAYER</button>
+          <button class="mode-tab" data-tab="local" type="button">🎮 LOCAL 1v1 &amp; TRAINING LAB</button>
+        </div>
+
+        <!-- TAB 1: SINGLEPLAYER -->
+        <section id="tab-sp" class="tab-panel">
+          <div class="sp-grid">
+            <!-- Arcade Gauntlet -->
+            <div class="panel sp-card sp-card-featured">
+              <div class="sp-card-top">
+                <span class="badge-live">5-ACT STORY LADDER</span>
+                <span id="sp-arcade-badge" class="sp-star">FINAL BOSS: AETHERON</span>
+              </div>
+              <h3>ARCADE GAUNTLET</h3>
+              <p>Battle through 5 escalating acts across every fluid arena, defeat your shadow reflection, and challenge Sovereign Aetheron in Primordial Core.</p>
+              <button id="btn-start-arcade" class="btn btn-primary btn-lg" type="button">START ARCADE CAMPAIGN</button>
+            </div>
+
+            <!-- Endless Tide Survival -->
+            <div class="panel sp-card sp-card-survival">
+              <div class="sp-card-top">
+                <span class="badge-live badge-gold">ROGUELITE WAVES</span>
+                <span id="sp-survival-badge" class="sp-star">STACK FLUID PERKS</span>
+              </div>
+              <h3>ENDLESS TIDE SURVIVAL</h3>
+              <p>Survive endless waves of adaptive AI rivals. Recover health and draft powerful Hydro Blessings between every wave to forge unstoppable builds.</p>
+              <button id="btn-start-survival" class="btn btn-accent btn-lg" type="button">ENTER ENDLESS TIDE</button>
+            </div>
+
+            <!-- Fluid Trials -->
+            <div class="panel sp-card sp-card-trials">
+              <div class="sp-card-top">
+                <span class="badge-live badge-violet">SKILL CHALLENGES</span>
+                <span id="sp-trials-count" class="sp-star">0 / 4 CLEARED</span>
+              </div>
+              <h3>FLUID TRIALS</h3>
+              <div id="trials-list" class="trials-list"></div>
+            </div>
+
+            <!-- Quick Skirmish VS AI -->
+            <div class="panel sp-card sp-card-skirmish">
+              <div class="sp-card-top">
+                <span class="badge-pill">CUSTOM BATTLE</span>
+              </div>
+              <h3>QUICK SKIRMISH VS AI</h3>
+              <div class="skirmish-fields">
+                <label class="field-col">
+                  <span>Opponent</span>
+                  <select id="offline-p2-fighter"></select>
+                </label>
+                <label class="field-col">
+                  <span>Stage</span>
+                  <select id="offline-stage-select"></select>
+                </label>
+                <label class="field-col">
+                  <span>AI Level</span>
+                  <select id="ai-diff-select">
+                    <option value="easy">Easy</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Hard</option>
+                    <option value="master">Master</option>
+                    <option value="boss">Sovereign (Boss)</option>
+                  </select>
+                </label>
+                <label class="field-col">
+                  <span>Format</span>
+                  <select id="skirmish-rounds-select">
+                    <option value="1">1 Round</option>
+                    <option value="2" selected>Best of 3</option>
+                    <option value="3">Best of 5</option>
+                  </select>
+                </label>
+              </div>
+              <button id="btn-vs-ai" class="btn btn-secondary btn-lg" type="button">FIGHT AI SKIRMISH</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: ONLINE MULTIPLAYER -->
+        <section id="tab-online" class="tab-panel hidden">
+          <div class="panel online-panel">
             <div class="panel-header">
               <h2>ONLINE MULTIPLAYER</h2>
               <span class="badge-live">RENDER READY · WEBSOCKETS</span>
@@ -237,41 +363,27 @@
                 </div>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <!-- Offline / Local Modes Card -->
-          <section class="panel offline-panel">
-            <div class="panel-header">
-              <h2>LOCAL &amp; SOLO MODES</h2>
+        <!-- TAB 3: LOCAL 1v1 & TRAINING -->
+        <section id="tab-local" class="tab-panel hidden">
+          <div class="local-grid">
+            <div class="panel sp-card">
+              <div class="sp-card-top"><span class="badge-pill">SHARED KEYBOARD / 2 CONTROLLERS</span></div>
+              <h3>LOCAL 1v1 VERSUS</h3>
+              <p>Battle a friend side-by-side using Player 1 (<code>WASD + F/G/H/Q/E/R</code>) vs Player 2 (<code>Arrows + J/K/L/U/I/O</code>) or two gamepads. Uses Opponent &amp; Stage from Skirmish settings.</p>
+              <button id="btn-local-2p" class="btn btn-primary btn-lg" type="button">START LOCAL 1v1</button>
             </div>
 
-            <div class="offline-config">
-              <div class="inline-row">
-                <label class="field-col">
-                  <span>Opponent / P2 Fighter</span>
-                  <select id="offline-p2-fighter"></select>
-                </label>
-                <label class="field-col">
-                  <span>Arena Stage</span>
-                  <select id="offline-stage-select"></select>
-                </label>
-              </div>
+            <div class="panel sp-card">
+              <div class="sp-card-top"><span class="badge-live">SANDBOX &amp; VECTOR INSPECTOR</span></div>
+              <h3>TRAINING LAB</h3>
+              <p>Experiment freely with 3-hit combo cancels, Wall Bounces, Perfect Parries, Infinite Fluid Meter, Hitbox overlays (<code>B</code>), and Navier-Stokes Vector Fields (<code>V</code>).</p>
+              <button id="btn-training" class="btn btn-accent btn-lg" type="button">OPEN TRAINING LAB</button>
             </div>
-
-            <div class="offline-buttons">
-              <div class="vs-ai-row">
-                <button id="btn-vs-ai" class="btn btn-secondary" type="button">VS AI BOT</button>
-                <select id="ai-diff-select" aria-label="AI Difficulty">
-                  <option value="easy">Easy</option>
-                  <option value="normal" selected>Normal</option>
-                  <option value="master">Hydro Master</option>
-                </select>
-              </div>
-              <button id="btn-local-2p" class="btn btn-secondary" type="button">LOCAL 1v1 (SAME KEYBOARD)</button>
-              <button id="btn-training" class="btn btn-ghost" type="button">TRAINING LAB (PRACTICE &amp; VECTORS)</button>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -305,14 +417,12 @@
           </div>
         </div>
 
-        <!-- P1 vs P2 Slots -->
         <div class="versus-row">
           <div id="lobby-slot-0" class="slot-card"></div>
           <div class="vs-divider">VS</div>
           <div id="lobby-slot-1" class="slot-card"></div>
         </div>
 
-        <!-- Lobby Controls: Switch Fighter + Stage Config -->
         <div class="lobby-mid">
           <div class="lobby-fighters">
             <div class="sub-label">Choose Your Fighter</div>
@@ -340,7 +450,6 @@
           </div>
         </div>
 
-        <!-- Lobby Chat & Quick Emotes -->
         <div class="lobby-chat">
           <div id="lobby-chat-log" class="chat-log"></div>
           <div class="chat-controls">
@@ -369,7 +478,7 @@
 
         <div class="help-cols">
           <div class="help-col">
-            <h3>Online / VS AI / Training</h3>
+            <h3>Singleplayer / Online / Training</h3>
             <ul>
               <li><b>Move:</b> <code>A / D</code> or <code>← / →</code></li>
               <li><b>Jump / Double Jump:</b> <code>W</code> or <code>↑</code></li>

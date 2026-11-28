@@ -34,6 +34,11 @@ export class NetClient {
   }
 
   connect() {
+    if (window.location.protocol === 'file:') {
+      this.status = 'offline';
+      this._emit('status', { status: 'offline' });
+      return;
+    }
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }

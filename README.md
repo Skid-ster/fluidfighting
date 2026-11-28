@@ -11,14 +11,18 @@ A real-time 2D **Navier-Stokes Fluid Dynamic Fighting Game** with authoritative 
   - **Perfect Parry**: Time Guard within 150ms of impact to negate damage, reflect projectiles, blast a fluid shockwave, and gain +25% Meter.
   - **Wall Bounce & 3-Hit Combo Cancels**: Cancel Light combos into Directional Heavies, Specials, and Ultimates.
   - **Fluid Velocity Vector Overlay (`V` key)**: Toggle live Navier-Stokes velocity arrows on the arena at any time.
-- **4 Elemental Fluid Fighters**: **Kairo** (Hydro), **Pyra** (Plasma), **Zephyr** (Aero), and **Umbra** (Ferro-Ink).
-- **3 Interactive Arenas**: *Sunken Sanctum*, *Vortex Foundry*, and *Abyssal Basin*.
+- **5 Elemental Fluid Fighters**: **Kairo** (Hydro), **Pyra** (Plasma), **Zephyr** (Aero), **Umbra** (Ferro-Ink), and **Aetheron** (*Abyssal Sovereign*, Prismatic Boss).
+- **4 Interactive Arenas**: *Sunken Sanctum* (caustic temple & floor reflections), *Vortex Foundry* (rotating turbines & thermal updraft), *Abyssal Basin* (aurora monoliths & cross-currents), and *Primordial Core* (celestial astrolabe boss sanctuary).
+- **Full Singleplayer Suite (`shared/campaign.js`)**:
+  - **Arcade Gauntlet**: 5-Act story ladder with VS Splash intros, rival dialogue, final boss Aetheron, and Rank `S / A / B / C` scoring.
+  - **Endless Tide Survival**: Endless adaptive AI waves with roguelite **Hydro Blessing** perks drafted between waves.
+  - **Fluid Trials**: 4 curated skill challenges tracking Hydro-Boosts, Perfect Parries, 5-Hit Combos, and Boss mastery.
+  - **Quick Skirmish VS AI**, **Local 1v1** (same keyboard), and **Training Lab**.
 - **Full Online Multiplayer (`server/RoomManager.js`)**:
   - **Quick Match** auto-matchmaking queue
   - **Private / Public Room Codes** with 1-click **Copy Invite Link** (`/?room=CODE`)
   - **Open Public Arenas Browser** & **Live Spectator Mode**
   - **Rematch voting**, lobby chat & quick emotes, live RTT ping (`ms`), and WebSocket heartbeat keep-alives.
-- **Offline Modes**: **VS AI Bot** (Easy / Normal / Hydro Master), **Local 1v1** (same keyboard), and **Training Lab**.
 
 ## Running Locally
 

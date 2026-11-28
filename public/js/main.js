@@ -8,6 +8,11 @@ import {
   STAGE_IDS,
   MAX_FLUID_METER
 } from '/shared/constants.js';
+import {
+  generateArcadeLadder,
+  SURVIVAL_PERKS,
+  FLUID_TRIALS
+} from '/shared/campaign.js';
 import { FluidSolver } from '/shared/fluidSolver.js';
 import { Simulation } from '/shared/simulation.js';
 import { BotController } from '/shared/ai.js';
@@ -32,9 +37,15 @@ class FluidFightingApp {
 
     // App state
     this.screen = 'menu'; // 'menu' | 'lobby' | 'match'
-    this.matchMode = null; // 'online' | 'ai' | 'local2p' | 'training'
+    this.matchMode = null; // 'online' | 'ai' | 'local2p' | 'training' | 'arcade' | 'survival' | 'trial'
     this.selectedFighter = localStorage.getItem('ff_fighter') || 'kairo';
     if (!FIGHTERS[this.selectedFighter]) this.selectedFighter = 'kairo';
+
+    // Singleplayer Campaign / Survival / Trials state
+    this.records = this._loadRecords();
+    this.arcadeRun = null;
+    this.survivalRun = null;
+    this.activeTrial = null;
 
     // Offline / local simulation state
     this.localSim = null;
@@ -78,6 +89,41 @@ class FluidFightingApp {
     requestAnimationFrame((t) => this._loop(t));
   }
 
+  _loadRecords() {
+    let trials = [];
+    try {
+      trials = JSON.parse(localStorage.getItem('ff_trials_cleared') || '[]');
+      if (!Array.isArray(trials)) trials = [];
+    } catch {
+      trials = [];
+    }
+    return {
+      arcadeRank: localStorage.getItem('ff_arcade_rank') || '—',
+      arcadeScore: Number(localStorage.getItem('ff_arcade_score') || 0),
+      survivalWave: Number(localStorage.getItem('ff_survival_wave') || 0),
+      trialsCleared: new Set(trials)
+    };
+  }
+
+  _saveRecords() {
+    localStorage.setItem('ff_arcade_rank', this.records.arcadeRank);
+    localStorage.setItem('ff_arcade_score', String(this.records.arcadeScore));
+    localStorage.setItem('ff_survival_wave', String(this.records.survivalWave));
+    localStorage.setItem('ff_trials_cleared', JSON.stringify([...this.records.trialsCleared]));
+    this._syncRecordsUI();
+  }
+
+  _syncRecordsUI() {
+    $('rec-arcade').textContent =
+      this.records.arcadeRank === '—'
+        ? 'Arcade Best: —'
+        : `Arcade: RANK ${this.records.arcadeRank} (${this.records.arcadeScore.toLocaleString()})`;
+    $('rec-survival').textContent = `Survival Best: Wave ${this.records.survivalWave}`;
+    $('rec-trials').textContent = `Trials: ${this.records.trialsCleared.size}/${FLUID_TRIALS.length}`;
+    $('sp-trials-count').textContent = `${this.records.trialsCleared.size} / ${FLUID_TRIALS.length} CLEARED`;
+    this._renderTrialsList();
+  }
+
   _createVisualFluid() {
     const cols = this.highQualityFluid ? 160 : 112;
     const rows = this.highQualityFluid ? 90 : 63;
@@ -91,15 +137,26 @@ class FluidFightingApp {
   }
 
   _seedMenuFluid() {
-    this.visualFluid.addVortex(380, 320, 620, 160, 180, FIGHTERS.kairo.colors.fluidRGB, 1.1);
-    this.visualFluid.addVortex(900, 380, -620, 160, 180, FIGHTERS.pyra.colors.fluidRGB, 1.1);
+    this.visualFluid.addVortex(360, 320, 680, 180, 190, FIGHTERS.kairo.colors.fluidRGB, 1.2);
+    this.visualFluid.addVortex(920, 380, -680, 180, 190, FIGHTERS.pyra.colors.fluidRGB, 1.2);
   }
 
   _initUI() {
-    // Unlock Web Audio on first user interaction
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
+
+    // Mode tabs switching
+    document.querySelectorAll('.mode-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        this.audio.playUI('click');
+        const target = tab.dataset.tab;
+        document.querySelectorAll('.mode-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        $('tab-sp').classList.toggle('hidden', target !== 'sp');
+        $('tab-online').classList.toggle('hidden', target !== 'online');
+        $('tab-local').classList.toggle('hidden', target !== 'local');
+      });
+    });
 
     // Top bar controls
     const nameInput = $('player-name-input');
@@ -137,6 +194,10 @@ class FluidFightingApp {
       this.audio.playUI('click');
     });
 
+    if (window.location.protocol === 'file:') {
+      $('btn-download-offline')?.classList.add('hidden');
+    }
+
     $('btn-help').addEventListener('click', () => {
       $('help-modal').classList.remove('hidden');
       this.audio.playUI('click');
@@ -146,12 +207,36 @@ class FluidFightingApp {
       this.audio.playUI('click');
     });
 
-    // Populate Stage & Fighter Selects
     this._populateFighterGrids();
     this._populateStageSelects();
     this._populateOfflineP2Select();
+    this._syncRecordsUI();
 
-    // Menu Actions
+    // Singleplayer Modes
+    $('btn-start-arcade').addEventListener('click', () => {
+      this.audio.playUI('ready');
+      this._startArcadeCampaign();
+    });
+
+    $('btn-start-survival').addEventListener('click', () => {
+      this.audio.playUI('ready');
+      this._startSurvivalRun();
+    });
+
+    $('btn-vs-fight').addEventListener('click', () => {
+      this.audio.playUI('ready');
+      $('vs-splash-overlay').classList.add('hidden');
+      this._launchCurrentArcadeAct();
+    });
+
+    $('btn-vs-abort').addEventListener('click', () => {
+      this.audio.playUI('click');
+      $('vs-splash-overlay').classList.add('hidden');
+      this.arcadeRun = null;
+      this._setScreen('menu');
+    });
+
+    // Online Actions
     $('btn-quick-match').addEventListener('click', () => {
       this.audio.playUI('click');
       if (this.net.status !== 'connected') {
@@ -214,7 +299,8 @@ class FluidFightingApp {
         f0: this.selectedFighter,
         f1: $('offline-p2-fighter').value,
         stageId: $('offline-stage-select').value,
-        difficulty: $('ai-diff-select').value
+        difficulty: $('ai-diff-select').value,
+        roundsToWin: Number($('skirmish-rounds-select').value) || 2
       });
     });
 
@@ -223,7 +309,8 @@ class FluidFightingApp {
       this.startLocalMatch('local2p', {
         f0: this.selectedFighter,
         f1: $('offline-p2-fighter').value,
-        stageId: $('offline-stage-select').value
+        stageId: $('offline-stage-select').value,
+        roundsToWin: Number($('skirmish-rounds-select').value) || 2
       });
     });
 
@@ -288,7 +375,6 @@ class FluidFightingApp {
       this.net.send({ type: 'start_match' });
     });
 
-    // Lobby Chat & Emotes
     document.querySelectorAll('.emote-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.net.send({ type: 'chat', text: btn.dataset.emote });
@@ -319,7 +405,7 @@ class FluidFightingApp {
     });
     $('btn-forfeit-leave').addEventListener('click', () => {
       this._togglePauseModal(false);
-      this._leaveCurrentMatch();
+      this._leaveCurrentMatch(true);
     });
 
     // Training bar controls
@@ -341,12 +427,30 @@ class FluidFightingApp {
     });
 
     // Post-match buttons
+    $('btn-next-act').addEventListener('click', () => {
+      this.audio.playUI('ready');
+      $('postmatch-overlay').classList.add('hidden');
+      if (this.matchMode === 'arcade' && this.arcadeRun) {
+        this._showArcadeSplash();
+      }
+    });
+
     $('btn-rematch').addEventListener('click', () => {
       this.audio.playUI('ready');
       if (this.matchMode === 'online') {
         this.net.send({ type: 'rematch_vote', vote: 'rematch' });
         $('btn-rematch').disabled = true;
         $('btn-rematch').textContent = 'WAITING FOR OPPONENT...';
+      } else if (this.matchMode === 'arcade') {
+        $('postmatch-overlay').classList.add('hidden');
+        if (this.arcadeRun?.completed) {
+          this._startArcadeCampaign();
+        } else {
+          this._launchCurrentArcadeAct();
+        }
+      } else if (this.matchMode === 'survival') {
+        $('postmatch-overlay').classList.add('hidden');
+        this._startSurvivalRun();
       } else {
         $('postmatch-overlay').classList.add('hidden');
         this.localSim.resetRound(true);
@@ -371,15 +475,20 @@ class FluidFightingApp {
       this._leaveCurrentMatch(true);
     });
 
-    // Keyboard shortcuts in match (V = Vectors, B = Hitboxes, Escape = Pause/Menu)
+    // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (!$('vs-splash-overlay').classList.contains('hidden') && (e.key === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        $('btn-vs-fight').click();
+        return;
+      }
       if (e.key === 'Escape') {
         if (!$('help-modal').classList.contains('hidden')) {
           $('help-modal').classList.add('hidden');
           return;
         }
-        if (this.screen === 'match' && $('postmatch-overlay').classList.contains('hidden')) {
+        if (this.screen === 'match' && $('postmatch-overlay').classList.contains('hidden') && $('perk-overlay').classList.contains('hidden')) {
           this._togglePauseModal();
         }
       } else if (this.screen === 'match' && (e.key === 'v' || e.key === 'V')) {
@@ -400,12 +509,11 @@ class FluidFightingApp {
         const vx = Math.max(-1400, Math.min(1400, (wx - this.lastMousePos.x) * 45));
         const vy = Math.max(-1400, Math.min(1400, (wy - this.lastMousePos.y) * 45));
         const rgb = FIGHTERS[this.selectedFighter].colors.fluidRGB;
-        this.visualFluid.addImpulse(wx, wy, vx, vy, 58, rgb, 0.55);
+        this.visualFluid.addImpulse(wx, wy, vx, vy, 58, rgb, 0.58);
       }
       this.lastMousePos = { x: wx, y: wy };
     });
 
-    // Touch controls binding
     document.querySelectorAll('.touch-btn').forEach((btn) => {
       const bit = Number(btn.dataset.bit);
       const down = (e) => {
@@ -427,7 +535,6 @@ class FluidFightingApp {
       $('btn-touch-toggle').classList.add('active');
     }
 
-    // Periodic public rooms refresh while on menu
     setInterval(() => {
       if (this.screen === 'menu' && this.net.status === 'connected') {
         this.net.send({ type: 'list_rooms' });
@@ -449,7 +556,7 @@ class FluidFightingApp {
         card.innerHTML = `
           <div class="f-card-top">
             <span class="f-name">${f.name}</span>
-            <span class="f-elem">${f.element}</span>
+            <span class="f-elem">${f.isBoss ? '👑 BOSS' : f.element}</span>
           </div>
           <div class="f-title">${f.title} · ${f.maxHp} HP</div>
         `;
@@ -513,6 +620,179 @@ class FluidFightingApp {
     }
   }
 
+  _renderTrialsList() {
+    const container = $('trials-list');
+    container.innerHTML = '';
+    for (const trial of FLUID_TRIALS) {
+      const cleared = this.records.trialsCleared.has(trial.id);
+      const row = document.createElement('div');
+      row.className = `trial-row ${cleared ? 'cleared' : ''}`;
+      row.innerHTML = `
+        <div>
+          <div class="trial-title">${cleared ? '★ ' : ''}${trial.title}</div>
+          <div class="trial-desc">${trial.desc}</div>
+        </div>
+        <button class="btn ${cleared ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button">${cleared ? 'REPLAY' : 'START'}</button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        this.audio.playUI('ready');
+        this._startTrial(trial);
+      });
+      container.appendChild(row);
+    }
+  }
+
+  // ==================== SINGLEPLAYER CAMPAIGN / SURVIVAL / TRIALS ====================
+  _startArcadeCampaign() {
+    this.arcadeRun = {
+      playerFighterId: this.selectedFighter,
+      ladder: generateArcadeLadder(this.selectedFighter),
+      actIndex: 0,
+      score: 0,
+      continuesUsed: 0,
+      completed: false
+    };
+    this._showArcadeSplash();
+  }
+
+  _showArcadeSplash() {
+    const run = this.arcadeRun;
+    const act = run.ladder[run.actIndex];
+    const pDef = FIGHTERS[run.playerFighterId];
+    const oDef = FIGHTERS[act.opponentId];
+    const stageDef = STAGES[act.stageId];
+
+    $('vs-act-kicker').textContent = `${act.title} (${run.actIndex + 1} / ${run.ladder.length})`;
+    $('vs-stage-line').textContent = `${stageDef.name.toUpperCase()} · DIFFICULTY: ${act.difficulty.toUpperCase()}`;
+
+    $('vs-left-box').style.setProperty('--vs-col', pDef.colors.primary);
+    $('vs-left-emblem').textContent = pDef.name[0];
+    $('vs-left-name').textContent = pDef.name;
+    $('vs-left-title').textContent = `${pDef.title} (${pDef.element})`;
+
+    $('vs-right-box').style.setProperty('--vs-col', oDef.colors.primary);
+    $('vs-right-emblem').textContent = oDef.isBoss ? '👑' : oDef.name[0];
+    $('vs-right-name').textContent = oDef.name;
+    $('vs-right-title').textContent = `${oDef.title} (${oDef.element})`;
+
+    $('vs-quote').textContent = `"${act.introLine}"`;
+    $('vs-splash-overlay').classList.remove('hidden');
+  }
+
+  _launchCurrentArcadeAct() {
+    const run = this.arcadeRun;
+    if (!run) return;
+    const act = run.ladder[run.actIndex];
+    this.startLocalMatch('arcade', {
+      f0: run.playerFighterId,
+      f1: act.opponentId,
+      stageId: act.stageId,
+      difficulty: act.difficulty,
+      roundsToWin: act.roundsToWin,
+      fighterMods: [{}, act.oppMods || {}]
+    });
+  }
+
+  _startSurvivalRun() {
+    this.survivalRun = {
+      playerFighterId: this.selectedFighter,
+      wave: 1,
+      score: 0,
+      perks: [],
+      mods: {
+        dmgMult: 1,
+        takenMult: 1,
+        meterMult: 1,
+        lifestealPct: 0,
+        maxHpMult: 1,
+        maxHpBonus: 0,
+        cdMult: 1,
+        speedMult: 1
+      },
+      carryHp: null,
+      carryMeter: 25
+    };
+    this._launchSurvivalWave();
+  }
+
+  _launchSurvivalWave() {
+    const run = this.survivalRun;
+    const wave = run.wave;
+    const pool = wave % 5 === 0 ? ['aetheron'] : ['kairo', 'pyra', 'zephyr', 'umbra'];
+    const oppId = pool[(wave * 3 + Math.floor(Math.random() * pool.length)) % pool.length];
+    const stageId = wave % 5 === 0 ? 'core' : STAGE_IDS[wave % STAGE_IDS.length];
+    const diff = wave === 1 ? 'easy' : wave <= 3 ? 'normal' : wave <= 5 ? 'hard' : (wave % 5 === 0 ? 'boss' : 'master');
+    const oppScale = 0.85 + Math.min(0.65, (wave - 1) * 0.08);
+
+    this.startLocalMatch('survival', {
+      f0: run.playerFighterId,
+      f1: oppId,
+      stageId,
+      difficulty: diff,
+      roundsToWin: 1,
+      fighterMods: [
+        { ...run.mods },
+        { maxHpMult: oppScale, dmgMult: 0.85 + (wave - 1) * 0.06 }
+      ]
+    });
+
+    if (run.carryHp !== null && this.localSim) {
+      const f0 = this.localSim.fighters[0];
+      f0.hp = Math.min(f0.maxHp, Math.max(120, Math.round(run.carryHp)));
+      f0.meter = Math.min(MAX_FLUID_METER, run.carryMeter);
+      this.hpTrails[0] = f0.hp;
+    }
+  }
+
+  _showSurvivalPerkDraft() {
+    const run = this.survivalRun;
+    $('perk-wave-title').textContent = `CHOOSE A HYDRO BLESSING FOR WAVE ${run.wave + 1}`;
+    $('perk-hp-summary').textContent =
+      `Current HP: ${Math.ceil(run.carryHp)} · Active Perks: ${run.perks.length ? run.perks.join(', ') : 'None yet'}`;
+
+    const shuffled = [...SURVIVAL_PERKS].sort(() => Math.random() - 0.5).slice(0, 3);
+    const row = $('perk-cards-row');
+    row.innerHTML = '';
+
+    for (const perk of shuffled) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'perk-card';
+      card.innerHTML = `
+        <div class="perk-icon">${perk.icon}</div>
+        <div class="perk-name">${perk.name}</div>
+        <div class="perk-desc">${perk.desc}</div>
+      `;
+      card.addEventListener('click', () => {
+        this.audio.playUI('ready');
+        const tempState = { hp: run.carryHp, maxHp: Math.round(FIGHTERS[run.playerFighterId].maxHp + run.mods.maxHpBonus), meter: run.carryMeter };
+        perk.apply(run.mods, tempState);
+        run.carryHp = tempState.hp;
+        run.carryMeter = tempState.meter;
+        run.perks.push(perk.name);
+        run.wave++;
+        $('perk-overlay').classList.add('hidden');
+        this._launchSurvivalWave();
+      });
+      row.appendChild(card);
+    }
+
+    $('perk-overlay').classList.remove('hidden');
+  }
+
+  _startTrial(trial) {
+    this.activeTrial = trial;
+    this.startLocalMatch('trial', {
+      f0: trial.playerFighterId,
+      f1: trial.opponentId,
+      stageId: trial.stageId,
+      difficulty: trial.difficulty,
+      roundsToWin: trial.roundsToWin,
+      fighterMods: [{}, trial.oppMods || {}]
+    });
+  }
+
+  // ==================== NETWORK LISTENERS ====================
   _initNetListeners() {
     this.net.on('status', ({ status }) => {
       this._updateConnPill();
@@ -562,12 +842,10 @@ class FluidFightingApp {
       this._hideQueue();
       $('lobby-chat-log').innerHTML = '';
       this._appendChatSystem(`Joined room ${msg.code} as ${msg.slot >= 0 ? `Player ${msg.slot + 1}` : 'Spectator'}.`);
-      // Clean ?room= param from address bar if desired? Keeping it makes refreshing/sharing easy!
     });
 
     this.net.on('room_state', (room) => {
       this.roomState = room;
-      // Sync local yourSlot
       const foundIdx = room.players.findIndex((p) => p && p.id === this.net.playerId);
       this.yourSlot = foundIdx;
       if (room.status === 'lobby' && this.screen !== 'lobby') {
@@ -639,6 +917,9 @@ class FluidFightingApp {
       pill.classList.add('conn-connected');
       const pingPart = this.net.pingMs ? ` · ${this.net.pingMs}ms` : '';
       txt.textContent = `Online · ${this.net.onlineCount} active${pingPart}`;
+    } else if (this.net.status === 'offline') {
+      pill.classList.add('conn-connected');
+      txt.textContent = 'Offline Edition · Ready';
     } else if (this.net.status === 'connecting') {
       pill.classList.add('conn-connecting');
       txt.textContent = 'Connecting to server...';
@@ -762,29 +1043,31 @@ class FluidFightingApp {
     $('top-bar').classList.toggle('hidden', screen === 'match');
   }
 
-  // ==================== LOCAL / AI / TRAINING MATCH ====================
+  // ==================== LOCAL / SINGLEPLAYER / AI / TRAINING MATCH ====================
   startLocalMatch(mode, opts) {
-    this.matchMode = mode; // 'ai' | 'local2p' | 'training'
+    this.matchMode = mode;
     this.paused = false;
     this.input.setMode(mode === 'local2p' ? 'local2p' : 'single');
 
     const isTraining = mode === 'training';
+    const rounds = opts.roundsToWin || 2;
     this.localSim = new Simulation({
       stageId: opts.stageId || 'sanctum',
       fighterIds: [opts.f0, opts.f1],
-      roundsToWin: 2,
+      roundsToWin: rounds,
       trainingMode: isTraining,
       infiniteMeter: isTraining,
+      fighterMods: opts.fighterMods || [{}, {}],
       useFluidSolver: true
     });
 
-    if (mode === 'ai') {
-      this.bot = new BotController(1, opts.difficulty || 'normal');
+    if (mode === 'local2p') {
+      this.bot = null;
     } else if (isTraining) {
       this.bot = new BotController(1, 'normal');
       this.bot.trainingAction = $('train-dummy-select').value || 'stand';
     } else {
-      this.bot = null;
+      this.bot = new BotController(1, opts.difficulty || 'normal');
     }
 
     this.visualFluid.clear();
@@ -793,18 +1076,70 @@ class FluidFightingApp {
 
     $('postmatch-overlay').classList.add('hidden');
     $('spectator-banner').classList.add('hidden');
+    $('perk-overlay').classList.add('hidden');
     $('training-bar').classList.toggle('hidden', !isTraining);
     $('train-meter-btn').textContent = 'Infinite Fluid: ON';
     $('train-meter-btn').classList.add('active');
 
     const p0Name = this.net.playerName || 'Player 1';
-    const p1Name = mode === 'ai'
-      ? `AI (${(opts.difficulty || 'normal').toUpperCase()})`
-      : (mode === 'training' ? 'DUMMY' : 'Player 2');
+    let p1Name = 'Player 2';
+    if (mode === 'arcade') p1Name = `${FIGHTERS[opts.f1].name} (ACT ${this.arcadeRun.actIndex + 1})`;
+    else if (mode === 'survival') p1Name = `WAVE ${this.survivalRun.wave} RIVAL`;
+    else if (mode === 'trial') p1Name = `${FIGHTERS[opts.f1].name} (TRIAL)`;
+    else if (mode === 'ai') p1Name = `AI (${(opts.difficulty || 'normal').toUpperCase()})`;
+    else if (isTraining) p1Name = 'DUMMY';
 
-    this._setupHUDMeta(p0Name, p1Name, opts.f0, opts.f1, 2);
-    $('hud-net-badge').textContent = mode === 'ai' ? 'VS AI' : (isTraining ? 'TRAINING' : 'LOCAL 1v1');
+    this._setupHUDMeta(p0Name, p1Name, opts.f0, opts.f1, rounds);
+
+    const modeBadges = {
+      arcade: `ARCADE ACT ${this.arcadeRun?.actIndex + 1 || 1}/5`,
+      survival: `SURVIVAL WAVE ${this.survivalRun?.wave || 1}`,
+      trial: 'FLUID TRIAL',
+      ai: `VS AI (${(opts.difficulty || 'normal').toUpperCase()})`,
+      local2p: 'LOCAL 1v1',
+      training: 'TRAINING'
+    };
+    $('hud-net-badge').textContent = modeBadges[mode] || 'LOCAL';
+    this._updateSingleplayerObjectivePill();
     this._setScreen('match');
+  }
+
+  _updateSingleplayerObjectivePill() {
+    const pill = $('sp-objective-pill');
+    if (!this.localSim) {
+      pill.classList.add('hidden');
+      return;
+    }
+
+    if (this.matchMode === 'arcade' && this.arcadeRun) {
+      pill.classList.remove('hidden');
+      pill.textContent = `ARCADE SCORE: ${this.arcadeRun.score.toLocaleString()} · ACT ${this.arcadeRun.actIndex + 1}/5`;
+    } else if (this.matchMode === 'survival' && this.survivalRun) {
+      pill.classList.remove('hidden');
+      const perkCount = this.survivalRun.perks.length;
+      pill.textContent = `ENDLESS WAVE ${this.survivalRun.wave} · SCORE ${this.survivalRun.score.toLocaleString()} · ${perkCount} PERKS`;
+    } else if (this.matchMode === 'trial' && this.activeTrial) {
+      pill.classList.remove('hidden');
+      const p0 = this.localSim.fighters[0];
+      const t = this.activeTrial;
+      let val = 0;
+      let label = '';
+      if (t.metric === 'hydroBoosts') {
+        val = p0.hydroBoostsLanded;
+        label = `HYDRO-BOOSTS: ${Math.min(val, t.target)} / ${t.target}`;
+      } else if (t.metric === 'parries') {
+        val = p0.parriesLanded;
+        label = `PERFECT PARRIES: ${Math.min(val, t.target)} / ${t.target}`;
+      } else if (t.metric === 'maxCombo') {
+        val = p0.maxComboDealt;
+        label = `MAX COMBO: ${Math.min(val, t.target)} / ${t.target} HITS`;
+      } else {
+        label = `DEFEAT BOSS AETHERON`;
+      }
+      pill.textContent = `${t.title.toUpperCase()} · ${label}`;
+    } else {
+      pill.classList.add('hidden');
+    }
   }
 
   // ==================== ONLINE MATCH ====================
@@ -823,6 +1158,7 @@ class FluidFightingApp {
     this.renderer.resetEffects();
     $('postmatch-overlay').classList.add('hidden');
     $('training-bar').classList.add('hidden');
+    $('sp-objective-pill').classList.add('hidden');
     $('rematch-status-note').classList.add('hidden');
     $('spectator-banner').classList.toggle('hidden', this.yourSlot >= 0);
 
@@ -852,25 +1188,21 @@ class FluidFightingApp {
     this.latestSnap = s;
     this.lastSnapTime = performance.now();
 
-    // Replay exact fluid events on high-res client Navier-Stokes solver!
     if (s.fe && s.fe.length) {
       for (const ev of s.fe) {
         this.visualFluid.applyEvent(ev);
       }
     }
 
-    // Initialize or snap display fighters on round reset
     const expanded = s.f.map((f) => this._expandFighter(f));
     if (!this.displayFighters || prevRound !== s.rd || (prevPhase === 'roundOver' && s.ph === 'countdown')) {
       this.displayFighters = expanded;
     }
 
-    // Play audio & visual FX for authoritative game events
     if (s.ge && s.ge.length) {
       this._processGameEvents(s.ge, expanded);
     }
 
-    // Reset fluid visual subtly between rounds
     if (prevPhase === 'roundOver' && s.ph === 'countdown') {
       this.visualFluid.clear();
       this.renderer.resetEffects();
@@ -983,7 +1315,7 @@ class FluidFightingApp {
     makeOrbs($('hud-p2-orbs'));
   }
 
-  _updateHUD(fighters, round, timerTicks, roundsToWin) {
+  _updateHUD(fighters, round, timerTicks) {
     $('hud-round-label').textContent = `ROUND ${round}`;
     $('hud-timer').textContent = String(Math.max(0, Math.ceil(timerTicks / 60))).padStart(2, '0');
 
@@ -1015,7 +1347,6 @@ class FluidFightingApp {
         orbs[o].classList.toggle('won', o < f.roundsWon);
       }
 
-      // Combo display
       const comboBox = $(i === 0 ? 'combo-p1' : 'combo-p2');
       if (f.comboCount >= 2 && f.comboDisplayTimer > 0) {
         comboBox.classList.remove('hidden');
@@ -1027,12 +1358,139 @@ class FluidFightingApp {
     }
   }
 
-  _showPostMatch(winnerSlot, stats, reason) {
+  _handleLocalMatchOver() {
+    const sim = this.localSim;
+    const p0 = sim.fighters[0];
+    const p1 = sim.fighters[1];
+    const won = sim.winnerSlot === 0;
+
+    const stats = sim.fighters.map((f, idx) => ({
+      slot: idx,
+      name: idx === 0 ? (this.net.playerName || 'Player 1') : (this.matchMode === 'local2p' ? 'Player 2' : FIGHTERS[f.fighterId].name),
+      fighterId: f.fighterId,
+      roundsWon: f.roundsWon,
+      totalDamageDealt: f.totalDamageDealt,
+      maxComboDealt: f.maxComboDealt,
+      parriesLanded: f.parriesLanded
+    }));
+
+    // Handle Survival Wave Victory -> Perk Draft!
+    if (this.matchMode === 'survival' && this.survivalRun) {
+      if (won) {
+        const waveScore = 1000 + p0.totalDamageDealt + p0.maxComboDealt * 150 + p0.parriesLanded * 250;
+        this.survivalRun.score += waveScore;
+        if (this.survivalRun.wave > this.records.survivalWave) {
+          this.records.survivalWave = this.survivalRun.wave;
+          this._saveRecords();
+        }
+        this.survivalRun.carryHp = Math.min(p0.maxHp, p0.hp + Math.round(p0.maxHp * 0.28));
+        this.survivalRun.carryMeter = p0.meter;
+        this._showSurvivalPerkDraft();
+        return;
+      } else {
+        this._showPostMatch(
+          1,
+          stats,
+          `Fell on Wave ${this.survivalRun.wave} · Final Score: ${this.survivalRun.score.toLocaleString()}`
+        );
+        return;
+      }
+    }
+
+    // Handle Arcade Act Progression & Final Rank
+    if (this.matchMode === 'arcade' && this.arcadeRun) {
+      const run = this.arcadeRun;
+      if (won) {
+        const actScore =
+          1800 +
+          p0.totalDamageDealt +
+          p0.maxComboDealt * 180 +
+          p0.parriesLanded * 300 +
+          Math.ceil(sim.roundTimerTicks / 60) * 20;
+        run.score += actScore;
+
+        if (run.actIndex + 1 < run.ladder.length) {
+          run.actIndex++;
+          this._showPostMatch(0, stats, `Act ${run.actIndex} Cleared! Total Arcade Score: ${run.score.toLocaleString()}`, {
+            kicker: `ACT ${run.actIndex} / 5 COMPLETE`,
+            showNextAct: true
+          });
+          return;
+        } else {
+          // Beat Final Boss Aetheron!
+          run.completed = true;
+          const bonus = run.continuesUsed === 0 ? 3000 : 0;
+          run.score += bonus;
+          const rank = run.score >= 22000 ? 'S' : run.score >= 16500 ? 'A' : run.score >= 12000 ? 'B' : 'C';
+          const rankOrder = { S: 4, A: 3, B: 2, C: 1, '—': 0 };
+          if ((rankOrder[rank] || 0) >= (rankOrder[this.records.arcadeRank] || 0) && run.score > this.records.arcadeScore) {
+            this.records.arcadeRank = rank;
+            this.records.arcadeScore = run.score;
+          } else if (run.score > this.records.arcadeScore) {
+            this.records.arcadeScore = run.score;
+          }
+          this._saveRecords();
+          this._showPostMatch(0, stats, `AETHERON VANQUISHED! Final Score: ${run.score.toLocaleString()}`, {
+            kicker: 'ARCADE GAUNTLET CONQUERED!',
+            rankBadge: `RANK ${rank}`
+          });
+          return;
+        }
+      } else {
+        run.continuesUsed++;
+        this._showPostMatch(1, stats, `Defeated on Act ${run.actIndex + 1}. Retry this Act to keep your run!`, {
+          kicker: 'ACT FAILED',
+          rematchLabel: 'RETRY ACT'
+        });
+        return;
+      }
+    }
+
+    // Handle Fluid Trials Verification
+    if (this.matchMode === 'trial' && this.activeTrial) {
+      const t = this.activeTrial;
+      let val = 0;
+      if (t.metric === 'hydroBoosts') val = p0.hydroBoostsLanded;
+      else if (t.metric === 'parries') val = p0.parriesLanded;
+      else if (t.metric === 'maxCombo') val = p0.maxComboDealt;
+      else if (t.metric === 'win') val = won ? 1 : 0;
+
+      const passed = val >= t.target && (!t.mustWin || won);
+      if (passed) {
+        this.records.trialsCleared.add(t.id);
+        this._saveRecords();
+        this._showPostMatch(0, stats, `Objective Complete (${val}/${t.target})!`, {
+          kicker: 'TRIAL CLEARED ★',
+          rankBadge: 'TRIAL COMPLETE'
+        });
+      } else {
+        this._showPostMatch(sim.winnerSlot, stats, `Objective not yet met (${val}/${t.target} & Victory required).`, {
+          kicker: 'TRIAL INCOMPLETE',
+          rematchLabel: 'RETRY TRIAL'
+        });
+      }
+      return;
+    }
+
+    // Standard VS AI / Local 2P
+    this._showPostMatch(sim.winnerSlot, stats);
+  }
+
+  _showPostMatch(winnerSlot, stats, reason, extra = {}) {
     const winStats = stats?.[winnerSlot];
     const fName = FIGHTERS[winStats?.fighterId]?.name || `PLAYER ${winnerSlot + 1}`;
     const pName = winStats?.name || `Player ${winnerSlot + 1}`;
+    $('postmatch-kicker').textContent = extra.kicker || 'MATCH COMPLETE';
     $('postmatch-winner').textContent = `${pName} (${fName}) WINS!`;
     $('postmatch-reason').textContent = reason || 'Victory in the Fluid Arena';
+
+    const rankEl = $('postmatch-rank-badge');
+    if (extra.rankBadge) {
+      rankEl.textContent = extra.rankBadge;
+      rankEl.classList.remove('hidden');
+    } else {
+      rankEl.classList.add('hidden');
+    }
 
     const grid = $('postmatch-stats');
     grid.innerHTML = '';
@@ -1050,9 +1508,11 @@ class FluidFightingApp {
       grid.appendChild(card);
     }
 
+    $('btn-next-act').classList.toggle('hidden', !extra.showNextAct);
     const rematchBtn = $('btn-rematch');
     rematchBtn.disabled = false;
-    rematchBtn.textContent = 'REMATCH';
+    rematchBtn.classList.toggle('hidden', Boolean(extra.showNextAct));
+    rematchBtn.textContent = extra.rematchLabel || (this.arcadeRun?.completed ? 'PLAY ARCADE AGAIN' : 'REMATCH');
     $('btn-post-lobby').classList.toggle('hidden', this.matchMode !== 'online');
     $('rematch-status-note').classList.add('hidden');
     $('postmatch-overlay').classList.remove('hidden');
@@ -1099,8 +1559,14 @@ class FluidFightingApp {
     } else {
       this.localSim = null;
       this.bot = null;
+      this.arcadeRun = null;
+      this.survivalRun = null;
+      this.activeTrial = null;
       this._setScreen('menu');
     }
+    $('sp-objective-pill').classList.add('hidden');
+    $('vs-splash-overlay').classList.add('hidden');
+    $('perk-overlay').classList.add('hidden');
     this.matchMode = null;
     this.latestSnap = null;
     this.displayFighters = null;
@@ -1113,17 +1579,16 @@ class FluidFightingApp {
     this.lastFrameTime = now;
 
     if (this.screen !== 'match') {
-      // Gentle ambient fluid swirls on Menu & Lobby
-      if (Math.random() < 0.04) {
+      if (Math.random() < 0.045) {
         const f = FIGHTERS[FIGHTER_IDS[Math.floor(Math.random() * FIGHTER_IDS.length)]];
         this.visualFluid.addVortex(
-          200 + Math.random() * 880,
-          140 + Math.random() * 440,
-          (Math.random() > 0.5 ? 1 : -1) * 420,
-          100,
-          140,
+          180 + Math.random() * 920,
+          130 + Math.random() * 460,
+          (Math.random() > 0.5 ? 1 : -1) * 460,
+          110,
+          145,
           f.colors.fluidRGB,
-          0.45
+          0.5
         );
       }
       this.visualFluid.step(FIXED_DT);
@@ -1148,7 +1613,7 @@ class FluidFightingApp {
         this.localAccumulator -= FIXED_DT;
 
         const masks = this.input.getMasks();
-        if (this.matchMode === 'ai' || this.matchMode === 'training') {
+        if (this.matchMode !== 'local2p') {
           masks[1] = this.bot ? this.bot.computeMask(this.localSim) : 0;
         }
 
@@ -1167,27 +1632,19 @@ class FluidFightingApp {
           this.hpTrails = [this.localSim.fighters[0].maxHp, this.localSim.fighters[1].maxHp];
         }
         if (this.localSim.phase === 'matchOver') {
-          const stats = this.localSim.fighters.map((f, idx) => ({
-            slot: idx,
-            name: idx === 0 ? (this.net.playerName || 'Player 1') : (this.matchMode === 'ai' ? 'Bot AI' : 'Player 2'),
-            fighterId: f.fighterId,
-            roundsWon: f.roundsWon,
-            totalDamageDealt: f.totalDamageDealt,
-            maxComboDealt: f.maxComboDealt,
-            parriesLanded: f.parriesLanded
-          }));
-          this._showPostMatch(this.localSim.winnerSlot, stats);
+          this._handleLocalMatchOver();
           break;
         }
       }
       this.visualFluid.step(dt);
+      this._updateSingleplayerObjectivePill();
     }
 
     const sim = this.localSim;
     const p0Name = this.net.playerName || 'Player 1';
-    const p1Name = this.matchMode === 'ai' ? 'BOT AI' : (this.matchMode === 'training' ? 'DUMMY' : 'Player 2');
+    const p1Name = this.matchMode === 'local2p' ? 'Player 2' : FIGHTERS[sim.fighters[1].fighterId].name;
 
-    this._updateHUD(sim.fighters, sim.round, sim.roundTimerTicks, sim.roundsToWin);
+    this._updateHUD(sim.fighters, sim.round, sim.roundTimerTicks);
     this.renderer.render(
       {
         stageId: sim.stageId,
@@ -1210,7 +1667,6 @@ class FluidFightingApp {
   }
 
   _tickOnlineFrame(now, dt) {
-    // Send inputs at 60Hz when changed (and keepalive every 4 ticks)
     if (this.yourSlot >= 0 && this.latestSnap?.ph === 'fighting') {
       this.onlineSendAccumulator += dt;
       while (this.onlineSendAccumulator >= FIXED_DT) {
@@ -1226,7 +1682,6 @@ class FluidFightingApp {
       }
     }
 
-    // Step visual fluid solver at frame rate
     this.visualFluid.step(dt);
 
     if (!this.latestSnap || !this.displayFighters) return;
@@ -1284,7 +1739,7 @@ class FluidFightingApp {
       fighterId: v.fid
     }));
 
-    this._updateHUD(this.displayFighters, s.rd, s.rt, this.onlineRoundsToWin);
+    this._updateHUD(this.displayFighters, s.rd, s.rt);
 
     const p0Name = this.onlinePlayers[0]?.name || 'Player 1';
     const p1Name = this.onlinePlayers[1]?.name || 'Player 2';

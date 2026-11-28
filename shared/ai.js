@@ -39,8 +39,16 @@ export class BotController {
     const awayBit = dx >= 0 ? INPUT_BITS.LEFT : INPUT_BITS.RIGHT;
 
     // Aggression/reaction tuning by difficulty
-    const reactChance = this.difficulty === 'master' ? 0.72 : this.difficulty === 'normal' ? 0.42 : 0.18;
-    const parryChance = this.difficulty === 'master' ? 0.55 : this.difficulty === 'normal' ? 0.25 : 0.06;
+    const tiers = {
+      easy: { react: 0.18, parry: 0.06, think: 18 },
+      normal: { react: 0.42, parry: 0.24, think: 11 },
+      hard: { react: 0.58, parry: 0.38, think: 8 },
+      master: { react: 0.74, parry: 0.52, think: 6 },
+      boss: { react: 0.84, parry: 0.58, think: 5 }
+    };
+    const tier = tiers[this.difficulty] || tiers.normal;
+    const reactChance = tier.react;
+    const parryChance = tier.parry;
 
     // Defensive check against incoming projectiles or nearby attacks
     for (const p of sim.projectiles) {
@@ -86,7 +94,7 @@ export class BotController {
     // Movement / spacing decision periodically so AI looks natural, not jittery
     this.decisionTimer--;
     if (this.decisionTimer <= 0) {
-      this.decisionTimer = this.difficulty === 'master' ? 6 : this.difficulty === 'normal' ? 11 : 18;
+      this.decisionTimer = tier.think;
       this.currentMoveMask = 0;
 
       if (absDx > 290) {
