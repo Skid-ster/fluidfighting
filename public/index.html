@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FLUIDFIGHTING — 2D Navier-Stokes Multiplayer Fighter</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Background / Match Canvas -->
+    <div id="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top Arcade HUD (visible during match) -->
+      <div id="match-hud" class="hidden">
+        <div class="hud-top">
+          <!-- P1 Panel -->
+          <div class="hud-player hud-p1">
+            <div class="hud-meta">
+              <span id="hud-p1-name" class="hud-name">P1</span>
+              <span id="hud-p1-tag" class="hud-fighter-tag">KAIRO</span>
+              <div id="hud-p1-orbs" class="round-orbs"></div>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p1-hp-trail" class="hp-trail"></div>
+              <div id="hud-p1-hp" class="hp-fill hp-fill-p1"></div>
+              <span id="hud-p1-hp-text" class="hp-num">1000</span>
+            </div>
+            <div class="meter-track">
+              <div id="hud-p1-meter" class="meter-fill"></div>
+              <span id="hud-p1-meter-text" class="meter-label">FLUID 25%</span>
+            </div>
+          </div>
+
+          <!-- Center Timer -->
+          <div class="hud-center">
+            <div id="hud-round-label" class="round-label">ROUND 1</div>
+            <div id="hud-timer" class="round-timer">99</div>
+            <div id="hud-net-badge" class="net-badge">LOCAL</div>
+          </div>
+
+          <!-- P2 Panel -->
+          <div class="hud-player hud-p2">
+            <div class="hud-meta hud-meta-right">
+              <div id="hud-p2-orbs" class="round-orbs"></div>
+              <span id="hud-p2-tag" class="hud-fighter-tag">PYRA</span>
+              <span id="hud-p2-name" class="hud-name">P2</span>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p2-hp-trail" class="hp-trail"></div>
+              <div id="hud-p2-hp" class="hp-fill hp-fill-p2"></div>
+              <span id="hud-p2-hp-text" class="hp-num">1000</span>
+            </div>
+            <div class="meter-track">
+              <div id="hud-p2-meter" class="meter-fill"></div>
+              <span id="hud-p2-meter-text" class="meter-label">FLUID 25%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Combo Counters -->
+        <div id="combo-p1" class="combo-callout combo-left hidden">
+          <div class="combo-num"><span id="combo-p1-count">2</span> HIT</div>
+          <div id="combo-p1-dmg" class="combo-dmg">FLUID COMBO · 120</div>
+        </div>
+        <div id="combo-p2" class="combo-callout combo-right hidden">
+          <div class="combo-num"><span id="combo-p2-count">2</span> HIT</div>
+          <div id="combo-p2-dmg" class="combo-dmg">FLUID COMBO · 120</div>
+        </div>
+
+        <!-- Center Match Announcer -->
+        <div id="announcer-banner" class="announcer hidden">ROUND 1</div>
+
+        <!-- Spectator Banner -->
+        <div id="spectator-banner" class="spectator-pill hidden">SPECTATING LIVE MATCH</div>
+
+        <!-- Training Lab Quick Toolbar -->
+        <div id="training-bar" class="training-bar hidden">
+          <span>TRAINING LAB</span>
+          <label>Dummy:
+            <select id="train-dummy-select">
+              <option value="stand">Stand &amp; Heal</option>
+              <option value="guard">Hold Guard</option>
+              <option value="spar">Spar (AI)</option>
+            </select>
+          </label>
+          <button id="train-meter-btn" class="btn-chip active" type="button">Infinite Fluid: ON</button>
+          <button id="train-reset-btn" class="btn-chip" type="button">Reset Positions</button>
+        </div>
+
+        <!-- In-Match Utility Controls -->
+        <div class="hud-corner-tools">
+          <button id="btn-vectors" class="btn-chip" type="button" title="Toggle Navier-Stokes Velocity Vectors (V)">Vectors (V)</button>
+          <button id="btn-hitboxes" class="btn-chip" type="button" title="Toggle Hitboxes (B)">Hitboxes (B)</button>
+          <button id="btn-touch-toggle" class="btn-chip" type="button" title="Toggle On-Screen Touch Controls">Touch Pad</button>
+          <button id="btn-match-menu" class="btn-chip btn-chip-danger" type="button" title="Menu / Leave (Esc)">Menu (Esc)</button>
+        </div>
+
+        <!-- Bottom Quick Key Strip -->
+        <div id="hud-keystrip" class="hud-keystrip">
+          <span><b>Move</b> WASD / Arrows</span>
+          <span><b>Light Combo</b> J / Z</span>
+          <span><b>Heavy / Dir</b> K / X</span>
+          <span><b>Guard / Parry</b> L / C</span>
+          <span><b>Hydro-Dash</b> Space / Shift</span>
+          <span><b>Specials</b> U, I / Q, E</span>
+          <span><b>Ultimate</b> O / R</span>
+        </div>
+
+        <!-- Touch Controls Overlay (for mobile / tablets / toggle) -->
+        <div id="touch-controls" class="touch-controls hidden">
+          <div class="touch-dpad">
+            <button class="touch-btn" data-bit="1" type="button">◀</button>
+            <div class="touch-dpad-col">
+              <button class="touch-btn" data-bit="4" type="button">▲</button>
+              <button class="touch-btn" data-bit="8" type="button">▼</button>
+            </div>
+            <button class="touch-btn" data-bit="2" type="button">▶</button>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-btn touch-act" data-bit="16" type="button">L</button>
+            <button class="touch-btn touch-act" data-bit="32" type="button">H</button>
+            <button class="touch-btn touch-act" data-bit="1024" type="button">GRD</button>
+            <button class="touch-btn touch-act" data-bit="512" type="button">DSH</button>
+            <button class="touch-btn touch-spec" data-bit="64" type="button">SP1</button>
+            <button class="touch-btn touch-spec" data-bit="128" type="button">SP2</button>
+            <button class="touch-btn touch-ult" data-bit="256" type="button">ULT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Post-Match Results Overlay -->
+      <div id="postmatch-overlay" class="overlay-modal hidden">
+        <div class="modal-card postmatch-card">
+          <div class="modal-kicker">MATCH COMPLETE</div>
+          <h2 id="postmatch-winner" class="winner-title">KAIRO WINS!</h2>
+          <p id="postmatch-reason" class="muted-sub"></p>
+
+          <div id="postmatch-stats" class="stats-grid"></div>
+
+          <div id="rematch-status-note" class="rematch-note hidden"></div>
+
+          <div class="modal-actions">
+            <button id="btn-rematch" class="btn btn-primary" type="button">REMATCH</button>
+            <button id="btn-post-lobby" class="btn btn-secondary" type="button">RETURN TO LOBBY</button>
+            <button id="btn-post-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global Top Navigation Bar (shown on Menu & Lobby) -->
+    <header id="top-bar">
+      <div class="brand">
+        <div class="brand-drop"></div>
+        <div>
+          <div class="brand-title">FLUIDFIGHTING</div>
+          <div class="brand-sub">2D NAVIER-STOKES HYDRODYNAMICS COMBAT</div>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <div id="conn-pill" class="conn-pill conn-connecting">
+          <span class="conn-dot"></span>
+          <span id="conn-text">Connecting...</span>
+        </div>
+
+        <div class="name-box">
+          <label for="player-name-input" class="sr-only">Fighter Handle</label>
+          <input id="player-name-input" type="text" maxlength="16" placeholder="Your Name" />
+        </div>
+
+        <button id="btn-quality" class="btn-icon" type="button" title="Fluid Sim Resolution">Fluid: HIGH</button>
+        <button id="btn-mute" class="btn-icon" type="button" title="Toggle Sound">Sound: ON</button>
+        <button id="btn-help" class="btn-icon" type="button" title="Controls & Fluid Mechanics">?</button>
+      </div>
+    </header>
+
+    <!-- MAIN MENU OVERLAY -->
+    <main id="menu-screen" class="screen-layer">
+      <div class="menu-container">
+        <!-- Fighter Roster Strip -->
+        <section class="panel roster-panel">
+          <div class="panel-header">
+            <h2>SELECT YOUR FLUID FIGHTER</h2>
+            <span class="hint-text">Move cursor over arena to stir fluid currents</span>
+          </div>
+          <div id="menu-fighter-grid" class="fighter-grid"></div>
+          <div id="menu-fighter-detail" class="fighter-detail-bar"></div>
+        </section>
+
+        <!-- Mode Selection Grid -->
+        <div class="modes-layout">
+          <!-- Online Multiplayer Card (Primary) -->
+          <section class="panel online-panel">
+            <div class="panel-header">
+              <h2>ONLINE MULTIPLAYER</h2>
+              <span class="badge-live">RENDER READY · WEBSOCKETS</span>
+            </div>
+
+            <div class="online-actions">
+              <button id="btn-quick-match" class="btn btn-primary btn-lg" type="button">
+                ⚡ QUICK MATCH (AUTO-PAIR)
+              </button>
+
+              <div class="room-split">
+                <div class="room-create-box">
+                  <div class="sub-label">Host an Arena</div>
+                  <div class="inline-row">
+                    <select id="create-stage-select"></select>
+                    <select id="create-rounds-select">
+                      <option value="2">Best of 3</option>
+                      <option value="1">1 Round</option>
+                      <option value="3">Best of 5</option>
+                    </select>
+                  </div>
+                  <div class="inline-row">
+                    <label class="checkbox-label">
+                      <input id="create-public-check" type="checkbox" checked />
+                      Public Room (Visible in Browser)
+                    </label>
+                  </div>
+                  <button id="btn-create-room" class="btn btn-accent" type="button">CREATE ROOM</button>
+                </div>
+
+                <div class="room-join-box">
+                  <div class="sub-label">Join by Room Code</div>
+                  <div class="inline-row">
+                    <input id="join-code-input" type="text" maxlength="6" placeholder="CODE (e.g. A7K9P)" />
+                    <button id="btn-join-code" class="btn btn-secondary" type="button">JOIN</button>
+                  </div>
+                  <div class="sub-label" style="margin-top:10px;">Open Public Arenas <button id="btn-refresh-rooms" class="btn-tiny" type="button">↻</button></div>
+                  <div id="public-rooms-list" class="rooms-list">
+                    <div class="empty-rooms">Loading public rooms...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Offline / Local Modes Card -->
+          <section class="panel offline-panel">
+            <div class="panel-header">
+              <h2>LOCAL &amp; SOLO MODES</h2>
+            </div>
+
+            <div class="offline-config">
+              <div class="inline-row">
+                <label class="field-col">
+                  <span>Opponent / P2 Fighter</span>
+                  <select id="offline-p2-fighter"></select>
+                </label>
+                <label class="field-col">
+                  <span>Arena Stage</span>
+                  <select id="offline-stage-select"></select>
+                </label>
+              </div>
+            </div>
+
+            <div class="offline-buttons">
+              <div class="vs-ai-row">
+                <button id="btn-vs-ai" class="btn btn-secondary" type="button">VS AI BOT</button>
+                <select id="ai-diff-select" aria-label="AI Difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="master">Hydro Master</option>
+                </select>
+              </div>
+              <button id="btn-local-2p" class="btn btn-secondary" type="button">LOCAL 1v1 (SAME KEYBOARD)</button>
+              <button id="btn-training" class="btn btn-ghost" type="button">TRAINING LAB (PRACTICE &amp; VECTORS)</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- MATCHMAKING QUEUE OVERLAY -->
+    <div id="queue-overlay" class="overlay-modal hidden">
+      <div class="modal-card queue-card">
+        <div class="spinner-ring"></div>
+        <h2>SEARCHING FOR OPPONENT</h2>
+        <p id="queue-info" class="muted-sub">Pairing you into a live 60Hz fluid arena...</p>
+        <div id="queue-timer" class="queue-timer">0:00</div>
+        <button id="btn-cancel-queue" class="btn btn-ghost" type="button">CANCEL SEARCH</button>
+      </div>
+    </div>
+
+    <!-- ONLINE ROOM LOBBY SCREEN -->
+    <section id="lobby-screen" class="screen-layer hidden">
+      <div class="lobby-container panel">
+        <div class="lobby-header">
+          <div class="room-code-block">
+            <span class="sub-label">ARENA ROOM CODE</span>
+            <div class="code-row">
+              <span id="lobby-room-code" class="room-code-big">-----</span>
+              <button id="btn-copy-invite" class="btn btn-accent btn-sm" type="button">Copy Invite Link</button>
+            </div>
+          </div>
+
+          <div class="lobby-meta-badges">
+            <span id="lobby-visibility-badge" class="badge-pill">PUBLIC</span>
+            <span id="lobby-spectator-badge" class="badge-pill">0 Spectators</span>
+            <button id="btn-leave-lobby" class="btn btn-ghost btn-sm" type="button">Leave Room</button>
+          </div>
+        </div>
+
+        <!-- P1 vs P2 Slots -->
+        <div class="versus-row">
+          <div id="lobby-slot-0" class="slot-card"></div>
+          <div class="vs-divider">VS</div>
+          <div id="lobby-slot-1" class="slot-card"></div>
+        </div>
+
+        <!-- Lobby Controls: Switch Fighter + Stage Config -->
+        <div class="lobby-mid">
+          <div class="lobby-fighters">
+            <div class="sub-label">Choose Your Fighter</div>
+            <div id="lobby-fighter-grid" class="fighter-grid fighter-grid-compact"></div>
+          </div>
+
+          <div class="lobby-settings">
+            <div class="sub-label">Arena Rules <span id="lobby-host-note" class="hint-text"></span></div>
+            <label class="field-col">
+              <span>Stage</span>
+              <select id="lobby-stage-select"></select>
+            </label>
+            <label class="field-col">
+              <span>Match Format</span>
+              <select id="lobby-rounds-select">
+                <option value="1">1 Round (Quick)</option>
+                <option value="2">First to 2 (Best of 3)</option>
+                <option value="3">First to 3 (Best of 5)</option>
+              </select>
+            </label>
+            <div class="lobby-ready-actions">
+              <button id="btn-lobby-ready" class="btn btn-primary btn-lg" type="button">READY UP</button>
+              <button id="btn-lobby-start" class="btn btn-accent hidden" type="button">FORCE START (HOST)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lobby Chat & Quick Emotes -->
+        <div class="lobby-chat">
+          <div id="lobby-chat-log" class="chat-log"></div>
+          <div class="chat-controls">
+            <div class="emote-strip">
+              <button class="btn-chip emote-btn" data-emote="GLHF!" type="button">GLHF!</button>
+              <button class="btn-chip emote-btn" data-emote="Nice Parry!" type="button">Nice Parry!</button>
+              <button class="btn-chip emote-btn" data-emote="GG!" type="button">GG!</button>
+              <button class="btn-chip emote-btn" data-emote="Run it back!" type="button">Run it back!</button>
+            </div>
+            <form id="lobby-chat-form" class="chat-form">
+              <input id="lobby-chat-input" type="text" maxlength="80" placeholder="Message room..." />
+              <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTROLS & FLUID GUIDE MODAL -->
+    <div id="help-modal" class="overlay-modal hidden">
+      <div class="modal-card help-card">
+        <div class="modal-header-row">
+          <h2>CONTROLS &amp; FLUID DYNAMICS GUIDE</h2>
+          <button id="btn-close-help" class="btn-icon" type="button">✕</button>
+        </div>
+
+        <div class="help-cols">
+          <div class="help-col">
+            <h3>Online / VS AI / Training</h3>
+            <ul>
+              <li><b>Move:</b> <code>A / D</code> or <code>← / →</code></li>
+              <li><b>Jump / Double Jump:</b> <code>W</code> or <code>↑</code></li>
+              <li><b>Crouch / Drop Platform:</b> <code>S</code> or <code>↓</code></li>
+              <li><b>Light Attack (3-Hit Combo):</b> <code>J</code> or <code>Z</code> (+ Up/Down)</li>
+              <li><b>Heavy Smash / Launcher / Slam:</b> <code>K</code> or <code>X</code> (+ Up/Down)</li>
+              <li><b>Guard &amp; Perfect Parry:</b> <code>L</code> or <code>C</code></li>
+              <li><b>Hydro-Dash (Air/Ground):</b> <code>Space</code> or <code>Shift</code></li>
+              <li><b>Special 1 (20% Fluid):</b> <code>U</code> or <code>Q</code></li>
+              <li><b>Special 2 (35% Fluid):</b> <code>I</code> or <code>E</code></li>
+              <li><b>Ultimate Burst (100% Fluid):</b> <code>O</code> or <code>R</code></li>
+            </ul>
+            <h3>Local 1v1 (Same Keyboard)</h3>
+            <ul>
+              <li><b>P1:</b> <code>WASD</code> + <code>F</code> Light, <code>G</code> Heavy, <code>H</code> Guard, <code>Space</code> Dash, <code>Q/E/R</code> Specials/Ult</li>
+              <li><b>P2:</b> <code>Arrows</code> + <code>J</code> Light, <code>K</code> Heavy, <code>L</code> Guard, <code>RShift</code> Dash, <code>U/I/O</code> Specials/Ult</li>
+            </ul>
+          </div>
+
+          <div class="help-col">
+            <h3>Hydrodynamic Combat Mechanics</h3>
+            <ul>
+              <li><b>Live Navier-Stokes Fluid:</b> Every strike, dash, stage vent, and projectile injects real momentum into the 2D fluid field!</li>
+              <li><b>Hydro-Boost Dash:</b> Dash in the direction of a flowing current to trigger a <b>+35% speed Hydro-Boost</b> and gain +5% Fluid Meter!</li>
+              <li><b>Current Steering:</b> Projectiles bend and accelerate through tailwinds &amp; vortices; high-pressure specials physically pull or blast fighters!</li>
+              <li><b>Perfect Parry:</b> Tap Guard right before impact (within 150ms) to negate damage, reflect projectiles, blast a shockwave, and gain +25% Meter!</li>
+              <li><b>Wall Bounce:</b> Heavy smashes and Riptide Kicks bounce hitstunned foes off arena walls for combo extensions!</li>
+              <li><b>Viscous Ink (Umbra):</b> Umbra's dark ferro-ink pools slow opponents stepping inside them!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause / Esc Modal in Match -->
+    <div id="pause-modal" class="overlay-modal hidden">
+      <div class="modal-card pause-card">
+        <h2>MATCH PAUSED</h2>
+        <p id="pause-subtitle" class="muted-sub"></p>
+        <div class="modal-actions">
+          <button id="btn-resume-match" class="btn btn-primary" type="button">RESUME</button>
+          <button id="btn-pause-help" class="btn btn-secondary" type="button">CONTROLS GUIDE</button>
+          <button id="btn-forfeit-leave" class="btn btn-danger" type="button">LEAVE MATCH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-box"></div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
