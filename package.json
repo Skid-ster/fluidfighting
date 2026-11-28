@@ -1,0 +1,19 @@
+{
+  "name": "fluidfighting",
+  "version": "1.0.0",
+  "description": "A 2D real-time Navier-Stokes fluid dynamic fighting game with authoritative WebSocket multiplayer ready for Render.",
+  "main": "server/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
