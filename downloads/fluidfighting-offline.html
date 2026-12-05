@@ -5613,7 +5613,7 @@ exports.SoundEngine = SoundEngine;
 });
 
 __define('public/js/input.js', function(exports, __req) {
-const { INPUT_BITS } = __req('shared/constants.js');
+const { INPUT_BITS } = __req('public/shared/constants.js');
 
 class InputManager {
   constructor() {
@@ -7118,6 +7118,11 @@ class NetClient {
     this.pingTimer = null;
     this.intentionalClose = false;
 
+    // Static hosting (GitHub Pages / local file) has no WebSocket backend:
+    // degrade gracefully into full offline mode instead of endless reconnects.
+    this.staticHost = window.location.protocol === 'file:'
+      || window.location.hostname.endsWith('.github.io');
+
     this.listeners = new Map();
   }
 
@@ -7140,7 +7145,7 @@ class NetClient {
   }
 
   connect() {
-    if (window.location.protocol === 'file:') {
+    if (this.staticHost) {
       this.status = 'offline';
       this._emit('status', { status: 'offline' });
       return;
@@ -7269,13 +7274,13 @@ const { WORLD_WIDTH,
   FIGHTER_IDS,
   STAGES,
   STAGE_IDS,
-  MAX_FLUID_METER } = __req('shared/constants.js');
+  MAX_FLUID_METER } = __req('public/shared/constants.js');
 const { generateArcadeLadder,
   SURVIVAL_PERKS,
-  FLUID_TRIALS } = __req('shared/campaign.js');
-const { FluidSolver } = __req('shared/fluidSolver.js');
-const { Simulation } = __req('shared/simulation.js');
-const { BotController } = __req('shared/ai.js');
+  FLUID_TRIALS } = __req('public/shared/campaign.js');
+const { FluidSolver } = __req('public/shared/fluidSolver.js');
+const { Simulation } = __req('public/shared/simulation.js');
+const { BotController } = __req('public/shared/ai.js');
 const { SoundEngine } = __req('public/js/audio.js');
 const { InputManager } = __req('public/js/input.js');
 const { GameRenderer } = __req('public/js/renderer.js');
@@ -7454,8 +7459,13 @@ class FluidFightingApp {
       this.audio.playUI('click');
     });
 
-    if (window.location.protocol === 'file:') {
+    if (window.location.protocol === 'file:' || this.net.staticHost) {
       $('btn-download-offline')?.classList.add('hidden');
+    }
+    if (this.net.staticHost && window.location.protocol !== 'file:') {
+      setTimeout(() => {
+        this.showToast('Static hosting: Online multiplayer is disabled here — Singleplayer, VS AI & Local modes are fully playable!');
+      }, 900);
     }
 
     $('btn-help').addEventListener('click', () => {
@@ -7586,7 +7596,7 @@ class FluidFightingApp {
     // Lobby controls
     $('btn-copy-invite').addEventListener('click', async () => {
       if (!this.roomState) return;
-      const inviteUrl = `${window.location.origin}/?room=${this.roomState.code}`;
+      const inviteUrl = `${window.location.origin}${window.location.pathname.replace(/\/?$/, '/')}?room=${this.roomState.code}`;
       try {
         await navigator.clipboard.writeText(inviteUrl);
         this.showToast(`Invite link copied! (${this.roomState.code})`);

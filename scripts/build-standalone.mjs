@@ -81,8 +81,8 @@ ${bundledModules}
   const safeJs = runtimeJs.replace(/<\/script>/gi, '<\\/script>');
 
   const outputHtml = html
-    .replace(/<link\s+rel="stylesheet"\s+href="\/styles\.css"\s*\/?>/i, () => `<style>\n${safeCss}\n</style>`)
-    .replace(/<script\s+type="module"\s+src="\/js\/main\.js"\s*><\/script>/i, () => `<script>\n${safeJs}\n</script>`);
+    .replace(/<link\s+rel="stylesheet"\s+href="\.?\/styles\.css"\s*\/?>/i, () => `<style>\n${safeCss}\n</style>`)
+    .replace(/<script\s+type="module"\s+src="\.?\/js\/main\.js"\s*><\/script>/i, () => `<script>\n${safeJs}\n</script>`);
 
   const outDir = path.join(ROOT, 'downloads');
   fs.mkdirSync(outDir, { recursive: true });

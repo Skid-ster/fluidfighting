@@ -7,15 +7,15 @@ import {
   STAGES,
   STAGE_IDS,
   MAX_FLUID_METER
-} from '/shared/constants.js';
+} from '../shared/constants.js';
 import {
   generateArcadeLadder,
   SURVIVAL_PERKS,
   FLUID_TRIALS
-} from '/shared/campaign.js';
-import { FluidSolver } from '/shared/fluidSolver.js';
-import { Simulation } from '/shared/simulation.js';
-import { BotController } from '/shared/ai.js';
+} from '../shared/campaign.js';
+import { FluidSolver } from '../shared/fluidSolver.js';
+import { Simulation } from '../shared/simulation.js';
+import { BotController } from '../shared/ai.js';
 import { SoundEngine } from './audio.js';
 import { InputManager } from './input.js';
 import { GameRenderer } from './renderer.js';
@@ -194,8 +194,13 @@ class FluidFightingApp {
       this.audio.playUI('click');
     });
 
-    if (window.location.protocol === 'file:') {
+    if (window.location.protocol === 'file:' || this.net.staticHost) {
       $('btn-download-offline')?.classList.add('hidden');
+    }
+    if (this.net.staticHost && window.location.protocol !== 'file:') {
+      setTimeout(() => {
+        this.showToast('Static hosting: Online multiplayer is disabled here — Singleplayer, VS AI & Local modes are fully playable!');
+      }, 900);
     }
 
     $('btn-help').addEventListener('click', () => {
@@ -326,7 +331,7 @@ class FluidFightingApp {
     // Lobby controls
     $('btn-copy-invite').addEventListener('click', async () => {
       if (!this.roomState) return;
-      const inviteUrl = `${window.location.origin}/?room=${this.roomState.code}`;
+      const inviteUrl = `${window.location.origin}${window.location.pathname.replace(/\/?$/, '/')}?room=${this.roomState.code}`;
       try {
         await navigator.clipboard.writeText(inviteUrl);
         this.showToast(`Invite link copied! (${this.roomState.code})`);

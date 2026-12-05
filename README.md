@@ -24,6 +24,14 @@ A real-time 2D **Navier-Stokes Fluid Dynamic Fighting Game** with authoritative 
   - **Open Public Arenas Browser** & **Live Spectator Mode**
   - **Rematch voting**, lobby chat & quick emotes, live RTT ping (`ms`), and WebSocket heartbeat keep-alives.
 
+## Play on GitHub Pages
+
+Every merge to `main` auto-publishes the static edition to **GitHub Pages** (`.github/workflows/deploy-pages.yml`):
+
+**https://skid-ster.github.io/fluidfighting/**
+
+The Pages build serves `public/` + `shared/` with relative imports (works from the project subpath), auto-detects static hosting, and enables **Offline Mode** — Singleplayer (Arcade / Survival / Trials), VS AI, Local 1v1, and Training Lab are fully playable. Online WebSocket multiplayer requires a real server host — use the Render deployment below for Quick Match, rooms, and spectators.
+
 ## Running Locally
 
 ```bash

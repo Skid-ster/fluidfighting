@@ -12,6 +12,11 @@ export class NetClient {
     this.pingTimer = null;
     this.intentionalClose = false;
 
+    // Static hosting (GitHub Pages / local file) has no WebSocket backend:
+    // degrade gracefully into full offline mode instead of endless reconnects.
+    this.staticHost = window.location.protocol === 'file:'
+      || window.location.hostname.endsWith('.github.io');
+
     this.listeners = new Map();
   }
 
@@ -34,7 +39,7 @@ export class NetClient {
   }
 
   connect() {
-    if (window.location.protocol === 'file:') {
+    if (this.staticHost) {
       this.status = 'offline';
       this._emit('status', { status: 'offline' });
       return;

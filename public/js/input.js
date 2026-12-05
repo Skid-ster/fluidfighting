@@ -1,4 +1,4 @@
-import { INPUT_BITS } from '/shared/constants.js';
+import { INPUT_BITS } from '../shared/constants.js';
 
 export class InputManager {
   constructor() {
