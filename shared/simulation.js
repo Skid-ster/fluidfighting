@@ -43,6 +43,7 @@ export class Simulation {
 
     const f0 = FIGHTERS[options.fighterIds?.[0]] ? options.fighterIds[0] : 'kairo';
     const f1 = FIGHTERS[options.fighterIds?.[1]] ? options.fighterIds[1] : 'pyra';
+    this.fighterMods = options.fighterMods || [{}, {}];
 
     this.fluid = options.useFluidSolver !== false
       ? new FluidSolver(48, 27, { iterations: 5, vorticity: 2.5, trackDye: false })
@@ -74,16 +75,29 @@ export class Simulation {
 
   _createFighter(slot, fighterId) {
     const def = FIGHTERS[fighterId] || FIGHTERS.kairo;
+    const rawMod = this.fighterMods?.[slot] || {};
+    const mods = {
+      dmgMult: rawMod.dmgMult ?? 1,
+      takenMult: rawMod.takenMult ?? 1,
+      meterMult: rawMod.meterMult ?? 1,
+      lifestealPct: rawMod.lifestealPct ?? 0,
+      maxHpMult: rawMod.maxHpMult ?? 1,
+      maxHpBonus: rawMod.maxHpBonus ?? 0,
+      cdMult: rawMod.cdMult ?? 1,
+      speedMult: rawMod.speedMult ?? 1
+    };
+    const effectiveMaxHp = Math.round(def.maxHp * mods.maxHpMult + mods.maxHpBonus);
     return {
       slot,
       fighterId: def.id,
+      mods,
       x: slot === 0 ? 340 : 940,
       y: FLOOR_Y - FIGHTER_HEIGHT * 0.5,
       vx: 0,
       vy: 0,
       facing: slot === 0 ? 1 : -1,
-      hp: def.maxHp,
-      maxHp: def.maxHp,
+      hp: effectiveMaxHp,
+      maxHp: effectiveMaxHp,
       meter: this.trainingMode && this.infiniteMeter ? MAX_FLUID_METER : 25,
       roundsWon: 0,
       grounded: true,
@@ -119,6 +133,7 @@ export class Simulation {
       // Match statistics
       totalDamageDealt: 0,
       parriesLanded: 0,
+      hydroBoostsLanded: 0,
       maxComboDealt: 0
     };
   }
@@ -133,6 +148,8 @@ export class Simulation {
       this.fighters[1].totalDamageDealt = 0;
       this.fighters[0].parriesLanded = 0;
       this.fighters[1].parriesLanded = 0;
+      this.fighters[0].hydroBoostsLanded = 0;
+      this.fighters[1].hydroBoostsLanded = 0;
       this.fighters[0].maxComboDealt = 0;
       this.fighters[1].maxComboDealt = 0;
     }
@@ -150,13 +167,14 @@ export class Simulation {
 
     for (const f of this.fighters) {
       const def = FIGHTERS[f.fighterId];
+      const effectiveMaxHp = Math.round(def.maxHp * (f.mods?.maxHpMult ?? 1) + (f.mods?.maxHpBonus ?? 0));
       f.x = f.slot === 0 ? 340 : 940;
       f.y = FLOOR_Y - FIGHTER_HEIGHT * 0.5;
       f.vx = 0;
       f.vy = 0;
       f.facing = f.slot === 0 ? 1 : -1;
-      f.hp = def.maxHp;
-      f.maxHp = def.maxHp;
+      f.hp = effectiveMaxHp;
+      f.maxHp = effectiveMaxHp;
       if (isFirstRound) {
         f.meter = this.trainingMode && this.infiniteMeter ? MAX_FLUID_METER : 25;
       } else {
@@ -522,7 +540,7 @@ export class Simulation {
     }
 
     // Movement horizontal acceleration
-    const maxSpeed = def.moveSpeed * (1 - f.inkSlow);
+    const maxSpeed = def.moveSpeed * (f.mods?.speedMult ?? 1) * (1 - f.inkSlow);
     const targetVx = moveDir * maxSpeed;
     const accel = f.grounded ? def.groundAccel : def.airAccel;
 
@@ -666,19 +684,20 @@ export class Simulation {
 
     f.state = 'dash';
     f.stateTick = 0;
-    f.dashCooldown = 26;
+    f.dashCooldown = Math.round(26 * (f.mods?.cdMult ?? 1));
     f.invulnTicks = 7; // Crisp i-frames at start of dash!
     f.dashDirX = dx;
     f.dashDirY = dy;
     f.hydroBoosted = isHydroBoost;
     f.facing = dx >= 0 ? 1 : -1;
 
-    const spd = def.dashSpeed * (isHydroBoost ? 1.35 : 1.0);
+    const spd = def.dashSpeed * (f.mods?.speedMult ?? 1) * (isHydroBoost ? 1.35 : 1.0);
     f.vx = dx * spd;
     f.vy = dy * spd * 0.75;
 
     if (isHydroBoost) {
-      f.meter = Math.min(MAX_FLUID_METER, f.meter + 5);
+      f.hydroBoostsLanded++;
+      f.meter = Math.min(MAX_FLUID_METER, f.meter + 5 * (f.mods?.meterMult ?? 1));
       this._emitEvent({ kind: 'hydroBoost', slot: f.slot, x: f.x, y: f.y });
     } else {
       this._emitEvent({ kind: 'dash', slot: f.slot, x: f.x, y: f.y });
@@ -703,11 +722,11 @@ export class Simulation {
     if (attackId === 'special1') {
       if (f.special1Cd > 0 || f.meter < MOVE_DATA.special1.cost) return false;
       f.meter -= MOVE_DATA.special1.cost;
-      f.special1Cd = MOVE_DATA.special1.cooldown;
+      f.special1Cd = Math.round(MOVE_DATA.special1.cooldown * (f.mods?.cdMult ?? 1));
     } else if (attackId === 'special2') {
       if (f.special2Cd > 0 || f.meter < MOVE_DATA.special2.cost) return false;
       f.meter -= MOVE_DATA.special2.cost;
-      f.special2Cd = MOVE_DATA.special2.cooldown;
+      f.special2Cd = Math.round(MOVE_DATA.special2.cooldown * (f.mods?.cdMult ?? 1));
     } else if (attackId === 'ultimate') {
       if (f.meter < MOVE_DATA.ultimate.cost) return false;
       f.meter -= MOVE_DATA.ultimate.cost;
@@ -895,6 +914,26 @@ export class Simulation {
         rgb: def.colors.fluidRGB
       });
       this._emitFluid({ kind: 'impulse', x: f.x + dir * 30, y: f.y - 10, vx: dir * 920, vy: 40, radius: 58, rgb: def.colors.fluidRGB, dye: 1.2, ink: 0.85 });
+    } else if (f.fighterId === 'aetheron') {
+      this._spawnProjectile({
+        ownerSlot: f.slot,
+        fighterId: 'aetheron',
+        kind: 'prismatic',
+        x: f.x + dir * 46,
+        y: f.y - 10,
+        vx: dir * 920,
+        vy: 0,
+        radius: 26,
+        damage: 82,
+        hitstun: 20,
+        blockstun: 12,
+        kbX: dir * 470,
+        kbY: -210,
+        life: 64,
+        fluidCurve: 0.45,
+        rgb: def.colors.fluidRGB
+      });
+      this._emitFluid({ kind: 'impulse', x: f.x + dir * 34, y: f.y - 10, vx: dir * 1450, vy: -80, radius: 66, rgb: def.colors.fluidRGB, dye: 1.4 });
     }
   }
 
@@ -989,6 +1028,27 @@ export class Simulation {
         rgb: def.colors.fluidRGB,
         ink: 0.9
       });
+    } else if (f.fighterId === 'aetheron') {
+      const cx = clamp(f.x + dir * 165, WALL_LEFT + 90, WALL_RIGHT - 90);
+      this.vortices.push({
+        id: this.nextEntityId++,
+        ownerSlot: f.slot,
+        fighterId: 'aetheron',
+        kind: 'cyclone',
+        x: cx,
+        y: f.y - 24,
+        radius: 168,
+        spin: dir * 1450,
+        radial: -720,
+        updraft: -540,
+        life: 84,
+        maxLife: 84,
+        tickDamage: 24,
+        hitInterval: 16,
+        burstDamage: 62,
+        rgb: def.colors.altRGB,
+        ink: 0
+      });
     }
   }
 
@@ -1082,6 +1142,46 @@ export class Simulation {
         burstDamage: 115,
         rgb: def.colors.fluidRGB,
         ink: 1.3
+      });
+    } else if (f.fighterId === 'aetheron') {
+      // Celestial Deluge: twin converging golden wave beams + central vortex!
+      this._spawnProjectile({
+        ownerSlot: f.slot,
+        fighterId: 'aetheron',
+        kind: 'tsunami',
+        x: f.x + dir * 60,
+        y: FLOOR_Y - 125,
+        vx: dir * 720,
+        vy: 0,
+        radius: 112,
+        damage: 215,
+        hitstun: 36,
+        blockstun: 22,
+        kbX: dir * 820,
+        kbY: -500,
+        life: 90,
+        fluidCurve: 0.1,
+        piercing: true,
+        rgb: def.colors.fluidRGB
+      });
+      this.vortices.push({
+        id: this.nextEntityId++,
+        ownerSlot: f.slot,
+        fighterId: 'aetheron',
+        kind: 'supernova',
+        x: clamp(f.x + dir * 190, WALL_LEFT + 100, WALL_RIGHT - 100),
+        y: FLOOR_Y - 160,
+        radius: 220,
+        spin: dir * 1500,
+        radial: -850,
+        updraft: -1200,
+        life: 64,
+        maxLife: 64,
+        tickDamage: 32,
+        hitInterval: 14,
+        burstDamage: 88,
+        rgb: def.colors.altRGB,
+        ink: 0
       });
     }
   }
@@ -1382,7 +1482,7 @@ export class Simulation {
 
       if (overlapX && overlapY) {
         attacker.moveHitConfirmed = true;
-        attacker.meter = Math.min(MAX_FLUID_METER, attacker.meter + (mv.meterGain || 6));
+        attacker.meter = Math.min(MAX_FLUID_METER, attacker.meter + (mv.meterGain || 6) * (attacker.mods?.meterMult ?? 1));
 
         const defColors = FIGHTERS[attacker.fighterId].colors;
         const kbY = (attacker.moveId === 'downHeavy' && defender.grounded) ? mv.groundKbY : mv.kbY;
@@ -1464,9 +1564,15 @@ export class Simulation {
     }
 
     const scale = Math.max(0.45, 1 - (defender.comboHitsTaken - 1) * 0.09);
-    const dmg = Math.max(4, Math.round(hit.damage * scale));
+    const dmg = Math.max(
+      4,
+      Math.round(hit.damage * scale * (attacker.mods?.dmgMult ?? 1) * (defender.mods?.takenMult ?? 1))
+    );
 
     defender.hp = Math.max(0, defender.hp - dmg);
+    if (attacker.mods?.lifestealPct > 0 && attacker.hp > 0) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(dmg * attacker.mods.lifestealPct));
+    }
     defender.state = 'hitstun';
     defender.stateTick = 0;
     defender.hitstunTicks = hit.hitstun || 18;

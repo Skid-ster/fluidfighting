@@ -1,15 +1,18 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { RoomManager } from './RoomManager.js';
+import { buildStandaloneHtml } from '../scripts/build-standalone.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const SHARED_DIR = path.join(ROOT_DIR, 'shared');
+const OFFLINE_HTML_PATH = path.join(ROOT_DIR, 'downloads', 'fluidfighting-offline.html');
 
 export function createGameServer() {
   const app = express();
@@ -36,6 +39,13 @@ export function createGameServer() {
       rooms: roomManager.getPublicRoomsSummary(),
       ...roomManager.getHealthStats()
     });
+  });
+
+  app.get('/download/offline', (_req, res) => {
+    if (!fs.existsSync(OFFLINE_HTML_PATH)) {
+      buildStandaloneHtml();
+    }
+    res.download(OFFLINE_HTML_PATH, 'fluidfighting-offline.html');
   });
 
   app.use('/shared', express.static(SHARED_DIR, {

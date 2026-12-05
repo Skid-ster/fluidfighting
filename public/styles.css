@@ -347,8 +347,12 @@ input[type="text"]:focus, select:focus {
 /* Fighter Roster Cards */
 .fighter-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
+}
+
+.fighter-grid-compact {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .fighter-card {
@@ -1227,9 +1231,329 @@ code {
 }
 
 @media (max-width: 900px) {
-  .fighter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .modes-layout, .room-split, .lobby-mid, .help-cols { grid-template-columns: 1fr; }
-  .versus-row { grid-template-columns: 1fr; }
-  .vs-divider { text-align: center; }
+  .fighter-grid, .fighter-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modes-layout, .room-split, .lobby-mid, .help-cols, .sp-grid, .local-grid, .perk-grid, .skirmish-fields { grid-template-columns: 1fr; }
+  .versus-row, .vs-fighters-banner { grid-template-columns: 1fr; }
+  .vs-divider, .vs-lightning { text-align: center; }
   .hud-keystrip { display: none; }
+}
+
+/* Singleplayer Records, Mode Tabs, Cards & Overlays */
+.sp-records-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rec-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #dbeafe;
+}
+
+.mode-tabs-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mode-tab {
+  flex: 1;
+  min-width: 210px;
+  cursor: pointer;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(110, 185, 255, 0.22);
+  background: rgba(9, 17, 34, 0.78);
+  color: var(--muted);
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  transition: all 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--text);
+  border-color: rgba(0, 216, 255, 0.45);
+}
+
+.mode-tab.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(0, 180, 255, 0.26), rgba(10, 91, 255, 0.34));
+  border-color: var(--cyan);
+  box-shadow: 0 0 24px rgba(0, 216, 255, 0.22);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.local-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sp-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sp-card-featured {
+  border-color: rgba(0, 216, 255, 0.35);
+  background: linear-gradient(160deg, rgba(10, 24, 52, 0.9), rgba(7, 15, 32, 0.88));
+}
+
+.sp-card-survival {
+  border-color: rgba(255, 209, 102, 0.32);
+  background: linear-gradient(160deg, rgba(18, 22, 46, 0.9), rgba(9, 15, 30, 0.88));
+}
+
+.sp-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.sp-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.sp-star {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+}
+
+.badge-gold {
+  background: rgba(255, 209, 102, 0.14);
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.4);
+}
+
+.badge-violet {
+  background: rgba(184, 77, 255, 0.16);
+  color: #dfb2ff;
+  border-color: rgba(184, 77, 255, 0.4);
+}
+
+.skirmish-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trials-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.trial-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(6, 12, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.trial-row.cleared {
+  border-color: rgba(24, 242, 160, 0.45);
+}
+
+.trial-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #eef6ff;
+}
+
+.trial-desc {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Singleplayer Objective Pill in Match HUD */
+.sp-objective-pill {
+  position: absolute;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(8, 18, 38, 0.84);
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Arcade VS Splash Screen */
+.vs-splash-card {
+  max-width: 720px;
+  border-color: rgba(0, 216, 255, 0.45);
+  background: radial-gradient(circle at 50% 25%, rgba(16, 38, 76, 0.96), rgba(6, 12, 26, 0.98));
+}
+
+.vs-stage-line {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  margin: 6px 0 18px;
+}
+
+.vs-fighters-banner {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.vs-fighter-box {
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: rgba(5, 11, 24, 0.72);
+  border: 2px solid var(--vs-col, var(--cyan));
+  box-shadow: 0 0 28px rgba(0, 216, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.vs-emblem {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--vs-col, var(--cyan)), rgba(0, 0, 0, 0.4));
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 22px var(--vs-col, var(--cyan));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 24px;
+}
+
+.vs-fname {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.vs-ftitle {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.vs-lightning {
+  font-size: 28px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--gold);
+  text-shadow: 0 0 16px rgba(255, 209, 102, 0.65);
+}
+
+.vs-quote {
+  margin: 0 auto 20px;
+  max-width: 540px;
+  font-size: 14px;
+  font-style: italic;
+  color: #cfe6ff;
+}
+
+/* Survival Perk Draft */
+.perk-modal-card {
+  max-width: 780px;
+}
+
+.perk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.perk-card {
+  cursor: pointer;
+  padding: 16px 14px;
+  border-radius: 12px;
+  background: rgba(11, 22, 44, 0.9);
+  border: 2px solid rgba(0, 216, 255, 0.25);
+  color: var(--text);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.perk-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--gold);
+  box-shadow: 0 0 28px rgba(255, 209, 102, 0.28);
+}
+
+.perk-icon {
+  font-size: 28px;
+}
+
+.perk-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.perk-desc {
+  font-size: 12px;
+  color: #cfe6ff;
+  line-height: 1.4;
+}
+
+/* Arcade Rank Badge */
+.rank-badge {
+  display: inline-block;
+  margin: 8px auto 2px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  background: linear-gradient(135deg, #ffd166, #ff6a1a);
+  color: #09101d;
+  box-shadow: 0 0 22px rgba(255, 209, 102, 0.55);
 }

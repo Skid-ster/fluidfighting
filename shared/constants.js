@@ -44,6 +44,7 @@ export const FIGHTERS = {
     title: 'Tidebreaker',
     element: 'HYDRO',
     description: 'Balanced wave-brawler. Rides pressurized currents and traps foes inside swirling maelstroms.',
+    quote: 'Every wave returns to shatter the shore.',
     special1Name: 'Riptide Lance',
     special2Name: 'Maelstrom Vortex',
     ultimateName: 'Tsunami Overdrive',
@@ -72,6 +73,7 @@ export const FIGHTERS = {
     title: 'Emberflux',
     element: 'PLASMA',
     description: 'Aggressive thermal striker. Ignites buoyant plasma plumes that lift combos skyward.',
+    quote: 'Feel the pressure rise until everything ignites!',
     special1Name: 'Flare Jet',
     special2Name: 'Ignition Nova',
     ultimateName: 'Solar Supernova',
@@ -100,6 +102,7 @@ export const FIGHTERS = {
     title: 'Galeweaver',
     element: 'AERO',
     description: 'Hyper-mobile aerialist. Carves tailwind slipstreams and blasts enemies with repulsor gusts.',
+    quote: 'Catch the slipstream if you can even see me.',
     special1Name: 'Gale Cutter',
     special2Name: 'Tempest Repulsor',
     ultimateName: 'Eye of the Hurricane',
@@ -128,6 +131,7 @@ export const FIGHTERS = {
     title: 'Voidink',
     element: 'FERROINK',
     description: 'Heavy fluid tactician. Floods the stage with viscous ferro-ink and gravity singularities.',
+    quote: 'Even light sinks inside the deep viscosity.',
     special1Name: 'Void Tendril',
     special2Name: 'Abyssal Implosion',
     ultimateName: 'Event Horizon',
@@ -149,6 +153,36 @@ export const FIGHTERS = {
       fluidRGB: [0.74, 0.25, 1.0],
       altRGB: [1.0, 0.16, 0.72]
     }
+  },
+  aetheron: {
+    id: 'aetheron',
+    name: 'AETHERON',
+    title: 'Abyssal Sovereign',
+    element: 'PRISMATIC',
+    description: 'Apex fluid sovereign wielding radiant pressure beams, orbital cyclones, and celestial deluges.',
+    quote: 'All currents converge upon my throne. Kneel before the flow.',
+    special1Name: 'Prismatic Ray',
+    special2Name: 'Sovereign Cyclone',
+    ultimateName: 'Celestial Deluge',
+    maxHp: 1080,
+    moveSpeed: 445,
+    airAccel: 1950,
+    groundAccel: 3750,
+    jumpVel: 785,
+    doubleJumpVel: 725,
+    dashSpeed: 920,
+    weight: 1.05,
+    fluidForceMult: 0.92,
+    buoyancyBias: -45,
+    isBoss: true,
+    colors: {
+      primary: '#ffd166',
+      secondary: '#00f5d4',
+      accent: '#fff3c4',
+      core: '#ffffff',
+      fluidRGB: [1.0, 0.78, 0.28],
+      altRGB: [0.15, 0.92, 0.95]
+    }
   }
 };
 
@@ -158,14 +192,14 @@ export const STAGES = {
   sanctum: {
     id: 'sanctum',
     name: 'Sunken Sanctum',
-    subtitle: 'Twin Tidal Fountains & Ancient Basin',
+    subtitle: 'Twin Tidal Fountains & Caustic Temple',
     theme: {
-      bgTop: '#050b18',
-      bgBottom: '#081b2e',
+      bgTop: '#040b1a',
+      bgBottom: '#071d33',
       gridColor: 'rgba(0, 216, 255, 0.08)',
-      floorTop: '#0e2d47',
-      floorBottom: '#071422',
-      platformColor: '#133a5c',
+      floorTop: '#0d2e4a',
+      floorBottom: '#061322',
+      platformColor: '#134066',
       platformGlow: '#00d8ff'
     },
     platforms: [
@@ -180,14 +214,14 @@ export const STAGES = {
   foundry: {
     id: 'foundry',
     name: 'Vortex Foundry',
-    subtitle: 'Central Thermal Updraft & Multi-Tier Forge',
+    subtitle: 'Central Thermal Updraft & Molten Turbines',
     theme: {
-      bgTop: '#11060b',
-      bgBottom: '#240b14',
+      bgTop: '#12050b',
+      bgBottom: '#290c14',
       gridColor: 'rgba(255, 106, 26, 0.08)',
-      floorTop: '#3a161b',
-      floorBottom: '#17080a',
-      platformColor: '#4c1e22',
+      floorTop: '#3e171c',
+      floorBottom: '#160709',
+      platformColor: '#522024',
       platformGlow: '#ff6a1a'
     },
     platforms: [
@@ -202,14 +236,14 @@ export const STAGES = {
   maelstrom: {
     id: 'maelstrom',
     name: 'Abyssal Basin',
-    subtitle: 'Alternating Cross-Currents & High Perches',
+    subtitle: 'Alternating Cross-Currents & Monolith Perches',
     theme: {
-      bgTop: '#070516',
-      bgBottom: '#130c2e',
+      bgTop: '#060417',
+      bgBottom: '#150c33',
       gridColor: 'rgba(184, 77, 255, 0.08)',
-      floorTop: '#1f1645',
-      floorBottom: '#0b081b',
-      platformColor: '#2d1e63',
+      floorTop: '#21174a',
+      floorBottom: '#0a071b',
+      platformColor: '#30206b',
       platformGlow: '#b84dff'
     },
     platforms: [
@@ -220,14 +254,34 @@ export const STAGES = {
       { type: 'crosswind', x: 140, y: 590, vx: 580, vy: -80, radius: 72, rgb: [0.2, 0.85, 0.72], interval: 220, duration: 70, phase: 10 },
       { type: 'crosswind', x: 1140, y: 590, vx: -580, vy: -80, radius: 72, rgb: [0.72, 0.25, 1.0], interval: 220, duration: 70, phase: 120 }
     ]
+  },
+  core: {
+    id: 'core',
+    name: 'Primordial Core',
+    subtitle: 'Celestial Astrolabe & Sovereign Confluence',
+    theme: {
+      bgTop: '#08061a',
+      bgBottom: '#181436',
+      gridColor: 'rgba(255, 209, 102, 0.08)',
+      floorTop: '#25214d',
+      floorBottom: '#0b091e',
+      platformColor: '#352f6b',
+      platformGlow: '#ffd166'
+    },
+    platforms: [
+      { x: 240, y: 475, w: 190 },
+      { x: 545, y: 375, w: 190 },
+      { x: 850, y: 475, w: 190 }
+    ],
+    vents: [
+      { type: 'geyser', x: 320, y: 632, vx: 120, vy: -560, radius: 64, rgb: [1.0, 0.78, 0.28], interval: 170, duration: 52, phase: 0 },
+      { type: 'geyser', x: 960, y: 632, vx: -120, vy: -560, radius: 64, rgb: [0.15, 0.92, 0.95], interval: 170, duration: 52, phase: 85 }
+    ]
   }
 };
 
 export const STAGE_IDS = Object.keys(STAGES);
 
-/**
- * Unified balanced move frame data with per-fighter flair modifiers applied in Simulation.
- */
 export const MOVE_DATA = {
   light1: {
     name: 'Fluid Jab',
