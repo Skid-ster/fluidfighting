@@ -10,7 +10,7 @@ import {
   FIGHTERS,
   STAGES,
   MOVE_DATA
-} from '/shared/constants.js';
+} from '../shared/constants.js';
 
 const IS_LITTLE_ENDIAN = (() => {
   const buf = new ArrayBuffer(4);
